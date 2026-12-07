@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monetag Video Player</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src='//libtl.com/sdk.js' data-zone='12406792' data-sdk='show_12406792'></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 18px;
+      background-color: var(--tg-theme-bg-color, #111318);
+      color: var(--tg-theme-text-color, #ffffff);
+      text-align: center;
+    }
+    .card {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 18px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 13px;
+      margin-top: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      text-decoration: none;
+      box-sizing: border-box;
+    }
+    .btn-primary {
+      background-color: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #ffffff);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.14);
+      color: inherit;
+    }
+    .status {
+      margin-top: 12px;
+      font-size: 14px;
+      opacity: 0.85;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 id="videoTitle">Loading Video...</h2>
+    <p id="videoMeta" class="status"></p>
+
+    <button id="adWatchBtn" class="btn btn-primary" onclick="triggerAdAndOpen()">
+      ▶️ Watch Ad &amp; Open Video
+    </button>
+    <a id="directLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
+      🌐 Open Video Directly
+    </a>
+    <p id="statusMsg" class="status"></p>
+  </div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const rawUrl = params.get("url") || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    const title = params.get("title") || "Featured Video";
+    const cmd = params.get("cmd") || "";
+
+    let safeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        safeUrl = parsed.toString();
+      }
+    } catch (_) {}
+
+    document.getElementById("videoTitle").innerText = title;
+    document.getElementById("videoMeta").innerText = cmd ? `Command: /${cmd}` : "";
+    document.getElementById("directLink").href = safeUrl;
+
+    function openTargetVideo() {
+      if (tg && typeof tg.openLink === "function") {
+        tg.openLink(safeUrl);
+      } else {
+        window.location.href = safeUrl;
+      }
+    }
+
+    function triggerAdAndOpen() {
+      const statusEl = document.getElementById("statusMsg");
+      if (typeof window.show_12406792 === "function") {
+        statusEl.innerText = "Loading sponsor ad...";
+        Promise.resolve(window.show_12406792())
+          .then(() => {
+            statusEl.innerText = "Opening video...";
+            openTargetVideo();
+          })
+          .catch(() => {
+            openTargetVideo();
+          });
+      } else {
+        openTargetVideo();
+      }
+    }
+  </script>
+</body>
+</html>
