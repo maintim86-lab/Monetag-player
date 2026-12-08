@@ -8,7 +8,7 @@ from telegram import (
     BotCommand,
     InlineKeyboardButton,
     WebAppInfo,
-inlinekeyboardmarkup,
+    InlineKeyboardMarkup,
 )
 from telegram.ext import (
     Application,
