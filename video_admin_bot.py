@@ -19,12 +19,12 @@ from telegram.ext import (
     MessageHandler,
     filters,
 )
-DB_PATH = os.environ.get("DB_PATH", "videos.db")
+
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
 )
 
-
+DB_PATH = os.environ.get("DB_PATH", "videos.db")
 # --- CONFIGURATION ---
 try:
     TOKEN = os.environ["TELEGRAM_TOKEN"]
