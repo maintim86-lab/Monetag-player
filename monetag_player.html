@@ -1,6 +1,47 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src='//libtl.com/sdk.js' data-zone='12406792' data-sdk='show_12406792'></script>
+show_12406792().then(() => {
+  console.log('Ad closed');
+}).catch(() => {
+  console.log('Ad failed to load or show');
+});
+import createAdHandler from 'monetag-tg-sdk'
+
+const adHandler = createAdHandler(REWARDED_INTERSTITIAL_ZONE_ID)
+
+const ShowAdButton = () => {
+  const onClick = () => {
+    adHandler().then(() => {
+      console.log('Ad closed')
+    }).catch(() => {
+      console.log('Ad failed to load or show')
+    })
+  }
+
+  return <button onClick={onClick}>Show Ad</button>
+}
+show_12406792({ ymid: 'user-id-or-event-id' })
+show_12406792({ type: 'preload', ymid: 'event-id-123' }).then(() => {
+  show_12406792({ ymid: 'event-id-123' })
+})
+const [adReady, setAdReady] = useState(false)
+
+useEffect(() => {
+  show_12406792({ type: 'preload', ymid: 'event-id-123' }).then(() => setAdReady(true))
+}, [])
+
+const onClick = () => {
+  show_12406792({ ymid: 'event-id-123' })
+}
+show_12406792({ type: 'preload', ymid: 'event-id' }).then(() => {
+  show_12406792({ ymid: 'event-id' }).catch(() => {
+    showOtherAd()
+  })
+}).catch(() => {
+  showOtherAd()
+})
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monetag Video Player</title>
