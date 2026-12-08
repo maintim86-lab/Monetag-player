@@ -673,7 +673,7 @@ def main() -> None:
     application.add_handler(CommandHandler("logout", logout))
     application.add_handler(CommandHandler("admin", admin_panel))
     application.add_handler(CommandHandler("quickadd", quick_add_command))
-    applicatio.add_handler(conv_handler)
+    application.add_handler(conv_handler)
     application.add_handler(CallbackQueryHandler(public_category_callback, pattern=r"^(cat_|browse_cats)"))
     application.add_handler(CallbackQueryHandler(admin_callbacks))
     application.add_handler(MessageHandler(filters.COMMAND, dynamic_video_command))
