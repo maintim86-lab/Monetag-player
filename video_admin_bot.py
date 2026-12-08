@@ -26,8 +26,8 @@ logging.basicConfig(
 
 # --- CONFIGURATION ---
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
-SUPER_ADMIN_ID = 7703168496
-SUPER_ADMIN_USERNAME = "main86"
+SUPER_ADMIN_ID = os.environ.get("super_admin_id")
+SUPER_ADMIN_USERNAME = os.environ.get("super_admin_username")
 admin_password = os.environ["ADMIN_PASSWORD"]
 ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
 DB_PATH = "videos.db"
