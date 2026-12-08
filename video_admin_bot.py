@@ -51,8 +51,7 @@ if len(admin_password) < 12:
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
 # When set, /<command> opens the monetized Mini App player with ?url=...&title=...&cmd=...
-MONETAG_PLAYER_URL = os.environ.get("https://maintim86-lab.github.io/Monetag-player/monetag_player.html", "").strip()
-
+MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
 # Conversation states for Admin Wizards
 (
     WAIT_NEW_CAT,
