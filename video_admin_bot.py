@@ -48,12 +48,6 @@ except KeyError as exc:
 if len(admin_password) < 12:
     raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters")
 
-ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode("utf-8")).hexdigest()
-DB_PATH = os.environ.get("DB_PATH", "videos.db")
-MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
-ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
-MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
-DB_PATH = os.environ.get("DB_PATH", "videos.db")
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
 # When set, /<command> opens the monetized Mini App player with ?url=...&title=...&cmd=...
