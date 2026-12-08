@@ -24,18 +24,33 @@ logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
 )
 
+
 # --- CONFIGURATION ---
-TOKEN = os.environ.get("TELEGRAM_TOKEN")
-SUPER_ADMIN_ID = os.environ.get("super_admin_id")
-SUPER_ADMIN_USERNAME = os.environ.get("super_admin_username")
-admin_password = os.environ["ADMIN_PASSWORD"]
-try 
-except KeyError:
-    raise RuntimeError("Missing required ADMIN_PASSWORD environment variable")
+try:
+    TOKEN = os.environ["TELEGRAM_TOKEN"]
+except KeyError as exc:
+    raise RuntimeError("TELEGRAM_TOKEN environment variable is missing") from exc
+
+try:
+    SUPER_ADMIN_ID = int(os.environ["SUPER_ADMIN_ID"])
+except KeyError as exc:
+    raise RuntimeError("SUPER_ADMIN_ID environment variable is missing") from exc
+except ValueError as exc:
+    raise RuntimeError("SUPER_ADMIN_ID must be a numeric Telegram user ID") from exc
+
+SUPER_ADMIN_USERNAME = os.environ.get("SUPER_ADMIN_USERNAME", "").lstrip("@").lower()
+
+try:
+    admin_password = os.environ["ADMIN_PASSWORD"]
+except KeyError as exc:
+    raise RuntimeError("ADMIN_PASSWORD environment variable is missing") from exc
 
 if len(admin_password) < 12:
-    raise RuntimeError("ADMIN_PASSWORD must be at least 12 characters")
+    raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters")
 
+ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode("utf-8")).hexdigest()
+DB_PATH = os.environ.get("DB_PATH", "videos.db")
+MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
 ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
 MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
 DB_PATH = os.environ.get("DB_PATH", "videos.db")
