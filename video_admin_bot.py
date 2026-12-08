@@ -29,7 +29,8 @@ TOKEN = os.environ.get("TELEGRAM_TOKEN")
 SUPER_ADMIN_ID = os.environ.get("super_admin_id")
 SUPER_ADMIN_USERNAME = os.environ.get("super_admin_username")
 admin_password = os.environ["ADMIN_PASSWORD"]
-try except KeyError:
+try 
+except KeyError:
     raise RuntimeError("Missing required ADMIN_PASSWORD environment variable")
 
 if len(admin_password) < 12:
