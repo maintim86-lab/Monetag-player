@@ -2,10 +2,11 @@
 import hashlib
 import logging
 import os
+import update
 import sqlite3
 from telegram import (
     BotCommand,
-    InlineKeyboardButtote,
+    InlineKeyboardButton,
     WebAppInfo,
 )
 from telegram.ext import (
