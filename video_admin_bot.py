@@ -25,7 +25,7 @@ logging.basicConfig(
 )
 
 # --- CONFIGURATION ---
-TOKEN = os.environ.get("TELEGRAM_TOKEN", "9033001476:AAGpnBZ0E4PmYd3_8zhdqzpcrAy-ejks5Fw")
+TOKEN = os.environ.get("TELEGRAM_TOKEN")
 SUPER_ADMIN_ID = 7703168496
 SUPER_ADMIN_USERNAME = "main86"
 ADMIN_PASSWORD_HASH = hashlib.sha256("Thisisme@254".encode()).hexdigest()  # Default PIN: Thisisme@254
