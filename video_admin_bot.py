@@ -29,8 +29,15 @@ TOKEN = os.environ.get("TELEGRAM_TOKEN")
 SUPER_ADMIN_ID = os.environ.get("super_admin_id")
 SUPER_ADMIN_USERNAME = os.environ.get("super_admin_username")
 admin_password = os.environ["ADMIN_PASSWORD"]
+except KeyError:
+    raise RuntimeError("Missing required ADMIN_PASSWORD environment variable")
+
+if len(admin_password) < 12:
+    raise RuntimeError("ADMIN_PASSWORD must be at least 12 characters")
+
 ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
-DB_PATH = "videos.db"
+MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
+DB_PATH = os.environ.get("DB_PATH", "videos.db")
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
 # When set, /<command> opens the monetized Mini App player with ?url=...&title=...&cmd=...
