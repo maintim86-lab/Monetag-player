@@ -31,7 +31,7 @@ DB_PATH = "videos.db"
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
 # When set, /<command> opens the monetized Mini App player with ?url=...&title=...&cmd=...
-MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
+MONETAG_PLAYER_URL = os.environ.get("https://github.com/maintim86-lab/Monetag-player/blob/main/monetag_player.html", "").strip()
 
 # Conversation states for Admin Wizards
 (
