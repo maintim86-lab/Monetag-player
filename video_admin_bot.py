@@ -3,7 +3,7 @@ import hashlib
 import logging
 import os
 import sqlite3
-from telegram import update
+from telegram import Update
 from telegram import (
     BotCommand,
     InlineKeyboardButton,
