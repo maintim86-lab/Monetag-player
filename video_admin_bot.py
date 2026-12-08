@@ -28,7 +28,8 @@ logging.basicConfig(
 TOKEN = os.environ.get("TELEGRAM_TOKEN")
 SUPER_ADMIN_ID = 7703168496
 SUPER_ADMIN_USERNAME = "main86"
-ADMIN_PASSWORD_HASH = hashlib.sha256("Thisisme@254".encode()).hexdigest()  # Default PIN: Thisisme@254
+admin_password = os.environ["ADMIN_PASSWORD"]
+ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
 DB_PATH = "videos.db"
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
