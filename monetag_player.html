@@ -16,7 +16,7 @@
       text-align: center;
     }
     .card {
-      max-width: 520px;
+      max-width: 720px;
       margin: 0 auto;
       padding: 18px;
       border-radius: 14px;
@@ -48,6 +48,16 @@
       font-size: 14px;
       opacity: 0.85;
     }
+    #playerContainer { margin-top: 16px; }
+    #playerContainer iframe,
+    #playerContainer video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border: 0;
+      border-radius: 10px;
+      background: #000;
+    }
   </style>
 </head>
 <body>
@@ -56,10 +66,11 @@
     <p id="videoMeta" class="status"></p>
 
     <button id="adWatchBtn" class="btn btn-primary" type="button">
-      ▶️ Watch Ad &amp; Open Video
+      ▶️ Watch Ad &amp; Play Video
     </button>
-    <a id="directLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
-      🌐 Open Video Directly
+    <div id="playerContainer" hidden></div>
+    <a id="directLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer" hidden>
+      🌐 Open Video in Browser
     </a>
     <p id="statusMsg" class="status" role="status" aria-live="polite"></p>
   </div>
@@ -79,42 +90,84 @@
 
     try {
       const parsedUrl = new URL(params.get("url") || defaultVideoUrl);
-      if (parsedUrl.protocol === "https:") {
-        videoUrl = parsedUrl.href;
-      }
+      if (parsedUrl.protocol === "https:") videoUrl = parsedUrl.href;
     } catch (_) {
       // Keep the safe default URL if the provided URL is invalid.
     }
 
+    const adButton = document.getElementById("adWatchBtn");
+    const status = document.getElementById("statusMsg");
+    const playerContainer = document.getElementById("playerContainer");
+    const directLink = document.getElementById("directLink");
+
     document.getElementById("videoTitle").textContent = title;
     document.getElementById("videoMeta").textContent = command ? `Command: /${command}` : "";
-    document.getElementById("directLink").href = videoUrl;
+    directLink.href = videoUrl;
 
-    function openVideo() {
-      if (telegramWebApp && typeof telegramWebApp.openLink === "function") {
-        telegramWebApp.openLink(videoUrl);
-      } else {
-        window.open(videoUrl, "_blank", "noopener,noreferrer");
+    function getYouTubeEmbedUrl(url) {
+      const parsed = new URL(url);
+      let id = "";
+      if (parsed.hostname === "youtu.be") {
+        id = parsed.pathname.slice(1).split("/")[0];
+      } else if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(parsed.hostname)) {
+        id = parsed.searchParams.get("v") || parsed.pathname.match(/^\/(?:shorts|embed)\/([^/?]+)/)?.[1] || "";
       }
+      return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1` : null;
     }
 
-    document.getElementById("adWatchBtn").addEventListener("click", async (event) => {
-      const button = event.currentTarget;
-      const status = document.getElementById("statusMsg");
-      button.disabled = true;
+    function showVideoPlayer() {
+      playerContainer.replaceChildren();
+      const youtubeEmbed = getYouTubeEmbedUrl(videoUrl);
+
+      if (youtubeEmbed) {
+        const iframe = document.createElement("iframe");
+        iframe.src = youtubeEmbed;
+        iframe.title = title;
+        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        iframe.allowFullscreen = true;
+        playerContainer.appendChild(iframe);
+        status.textContent = "Ad finished. Your video is ready to play.";
+      } else if (/\.(mp4|webm|ogg)(?:$|[?#])/i.test(videoUrl)) {
+        const video = document.createElement("video");
+        video.src = videoUrl;
+        video.controls = true;
+        video.autoplay = true;
+        video.playsInline = true;
+        playerContainer.appendChild(video);
+        video.play().catch(() => {
+          status.textContent = "Ad finished. Tap play on the video to start playback.";
+        });
+        status.textContent = "Ad finished. Your video is ready to play.";
+      } else {
+        const iframe = document.createElement("iframe");
+        iframe.src = videoUrl;
+        iframe.title = title;
+        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+        iframe.allowFullscreen = true;
+        playerContainer.appendChild(iframe);
+        status.textContent = "Ad finished. If this site blocks embedding, use the browser link below.";
+      }
+
+      playerContainer.hidden = false;
+      directLink.hidden = false;
+      adButton.hidden = true;
+    }
+
+    adButton.addEventListener("click", async () => {
+      adButton.disabled = true;
       status.textContent = "Loading sponsor ad...";
 
       try {
-        if (typeof window.show_12406792 === "function") {
-          await window.show_12406792();
+        if (typeof window.show_12406792 !== "function") {
+          throw new Error("Ad provider is not available");
         }
-        status.textContent = "Opening video...";
-      } catch (_) {
-        status.textContent = "Ad unavailable; opening video...";
+        await window.show_12406792();
+        showVideoPlayer();
+      } catch (error) {
+        console.error("Ad did not complete:", error);
+        status.textContent = "The ad could not be completed. Please try again; the video is still locked.";
+        adButton.disabled = false;
       }
-
-      openVideo();
-      button.disabled = false;
     });
   </script>
 </body>
