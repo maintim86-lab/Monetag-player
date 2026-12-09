@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monetag Video Player</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://libtl.com/sdk.js" data-zone="12406792" data-sdk="show_12406792"></script>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -50,16 +55,67 @@
     <h2 id="videoTitle">Loading Video...</h2>
     <p id="videoMeta" class="status"></p>
 
-    <button id="adWatchBtn" class="btn btn-primary" onclick="triggerAdAndOpen()">
+    <button id="adWatchBtn" class="btn btn-primary" type="button">
       ▶️ Watch Ad &amp; Open Video
     </button>
     <a id="directLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer">
       🌐 Open Video Directly
     </a>
-    <p id="statusMsg" class="status"></p>
+    <p id="statusMsg" class="status" role="status" aria-live="polite"></p>
   </div>
 
-  
+  <script>
+    const telegramWebApp = window.Telegram?.WebApp;
+    if (telegramWebApp) {
+      telegramWebApp.ready();
+      telegramWebApp.expand();
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const title = params.get("title") || "Featured Video";
+    const command = params.get("cmd") || "";
+    const defaultVideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    let videoUrl = defaultVideoUrl;
+
+    try {
+      const parsedUrl = new URL(params.get("url") || defaultVideoUrl);
+      if (parsedUrl.protocol === "https:") {
+        videoUrl = parsedUrl.href;
+      }
+    } catch (_) {
+      // Keep the safe default URL if the provided URL is invalid.
+    }
+
+    document.getElementById("videoTitle").textContent = title;
+    document.getElementById("videoMeta").textContent = command ? `Command: /${command}` : "";
+    document.getElementById("directLink").href = videoUrl;
+
+    function openVideo() {
+      if (telegramWebApp && typeof telegramWebApp.openLink === "function") {
+        telegramWebApp.openLink(videoUrl);
+      } else {
+        window.open(videoUrl, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    document.getElementById("adWatchBtn").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      const status = document.getElementById("statusMsg");
+      button.disabled = true;
+      status.textContent = "Loading sponsor ad...";
+
+      try {
+        if (typeof window.show_12406792 === "function") {
+          await window.show_12406792();
+        }
+        status.textContent = "Opening video...";
+      } catch (_) {
+        status.textContent = "Ad unavailable; opening video...";
+      }
+
+      openVideo();
+      button.disabled = false;
+    });
   </script>
 </body>
 </html>
