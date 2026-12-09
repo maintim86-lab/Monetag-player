@@ -31,7 +31,7 @@ ADMIN_PASSWORD_HASH = hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest()
 MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
 API_BASE_URL = os.environ.get("PUBLIC_API_URL", "").rstrip("/")
 RESERVED = {"start", "admin", "login", "logout", "quickadd", "cancel", "stop", "skip"}
-WAIT_CAT, WAIT_CMD, WAIT_TITLE, WAIT_URL, WAIT_PHOTO, WAIT_BULK, WAIT_EDIT_TITLE, WAIT_EDIT_URL, WAIT_EDIT_PHOTO, WAIT_CATEGORY = range(10)
+WAIT_CAT, WAIT_CMD, WAIT_TITLE, WAIT_URL, WAIT_PHOTO, WAIT_BULK, WAIT_EDIT_TITLE, WAIT_EDIT_URL, WAIT_EDIT_PHOTO, WAIT_CATEGORY, WAIT_WELCOME, WAIT_BROADCAST = range(12)
 authenticated = set()
 os.makedirs(MEDIA_DIR, exist_ok=True)
 
