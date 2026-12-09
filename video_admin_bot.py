@@ -353,12 +353,12 @@ async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         await update.message.reply_text("⛔ Unauthorized.")
         return
     if user.id not in authenticated_admins:
-                await update.message.reply_text(
-            "🔐 Admin panel is locked. Unlock it first with:\n"
-            "`/login <password>`",
-            parse_mode="Markdown",
-        )
-        return
+    await update.message.reply_text(
+        "🔐 Admin panel is locked. Unlock it first with:\n"
+        "`/login <password>`",
+        parse_mode="Markdown",
+    )
+    return
 
     await update.message.reply_text(
         f"🛠 **Privileged Admin Manager (@{SUPER_ADMIN_USERNAME})**
