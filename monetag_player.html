@@ -1,52 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src='//libtl.com/sdk.js' data-zone='12406792' data-sdk='show_12406792'></script>
-show_12406792().then(() => {
-  console.log('Ad closed');
-}).catch(() => {
-  console.log('Ad failed to load or show');
-});
-import createAdHandler from 'monetag-tg-sdk'
-
-const adHandler = createAdHandler(REWARDED_INTERSTITIAL_ZONE_ID)
-
-const ShowAdButton = () => {
-  const onClick = () => {
-    adHandler().then(() => {
-      console.log('Ad closed')
-    }).catch(() => {
-      console.log('Ad failed to load or show')
-    })
-  }
-
-  return <button onClick={onClick}>Show Ad</button>
-}
-show_12406792({ ymid: 'user-id-or-event-id' })
-show_12406792({ type: 'preload', ymid: 'event-id-123' }).then(() => {
-  show_12406792({ ymid: 'event-id-123' })
-})
-const [adReady, setAdReady] = useState(false)
-
-useEffect(() => {
-  show_12406792({ type: 'preload', ymid: 'event-id-123' }).then(() => setAdReady(true))
-}, [])
-
-const onClick = () => {
-  show_12406792({ ymid: 'event-id-123' })
-}
-show_12406792({ type: 'preload', ymid: 'event-id' }).then(() => {
-  show_12406792({ ymid: 'event-id' }).catch(() => {
-    showOtherAd()
-  })
-}).catch(() => {
-  showOtherAd()
-})
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monetag Video Player</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src='//libtl.com/sdk.js' data-zone='12406792' data-sdk='show_12406792'></script>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -105,54 +59,7 @@ show_12406792({ type: 'preload', ymid: 'event-id' }).then(() => {
     <p id="statusMsg" class="status"></p>
   </div>
 
-  <script>
-    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    const rawUrl = params.get("url") || "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    const title = params.get("title") || "Featured Video";
-    const cmd = params.get("cmd") || "";
-
-    let safeUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    try {
-      const parsed = new URL(rawUrl);
-      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-        safeUrl = parsed.toString();
-      }
-    } catch (_) {}
-
-    document.getElementById("videoTitle").innerText = title;
-    document.getElementById("videoMeta").innerText = cmd ? `Command: /${cmd}` : "";
-    document.getElementById("directLink").href = safeUrl;
-
-    function openTargetVideo() {
-      if (tg && typeof tg.openLink === "function") {
-        tg.openLink(safeUrl);
-      } else {
-        window.location.href = safeUrl;
-      }
-    }
-
-    function triggerAdAndOpen() {
-      const statusEl = document.getElementById("statusMsg");
-      if (typeof window.show_12406792 === "function") {
-        statusEl.innerText = "Loading sponsor ad...";
-        Promise.resolve(window.show_12406792())
-          .then(() => {
-            statusEl.innerText = "Opening video...";
-            openTargetVideo();
-          })
-          .catch(() => {
-            openTargetVideo();
-          });
-      } else {
-        openTargetVideo();
-      }
-    }
+  
   </script>
 </body>
 </html>
