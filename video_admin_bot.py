@@ -2,14 +2,9 @@ import hashlib
 import logging
 import os
 import sqlite3
+from urllib.parse import quote
 
-from telegram import (
-    BotCommand,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
-    Update,
-    WebAppInfo,
-)
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update, WebAppInfo
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -26,78 +21,40 @@ logging.basicConfig(
 )
 
 DB_PATH = os.environ.get("DB_PATH", "videos.db")
-
-try:
-    TOKEN = os.environ["TELEGRAM_TOKEN"]
-except KeyError as exc:
-    raise RuntimeError("TELEGRAM_TOKEN environment variable is missing") from exc
-
+TOKEN = os.environ.get("TELEGRAM_TOKEN")
+if not TOKEN:
+    raise RuntimeError("TELEGRAM_TOKEN environment variable is missing")
 try:
     SUPER_ADMIN_ID = int(os.environ["SUPER_ADMIN_ID"])
 except KeyError as exc:
     raise RuntimeError("SUPER_ADMIN_ID environment variable is missing") from exc
 except ValueError as exc:
     raise RuntimeError("SUPER_ADMIN_ID must be a numeric Telegram user ID") from exc
-
 SUPER_ADMIN_USERNAME = os.environ.get("SUPER_ADMIN_USERNAME", "").lstrip("@").lower()
-
-try:
-    admin_password = os.environ["ADMIN_PASSWORD"]
-except KeyError as exc:
-    raise RuntimeError("ADMIN_PASSWORD environment variable is missing") from exc
-
-if len(admin_password) < 6:
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
+if not ADMIN_PASSWORD:
+    raise RuntimeError("ADMIN_PASSWORD environment variable is missing")
+if len(ADMIN_PASSWORD) < 6:
     raise RuntimeError("ADMIN_PASSWORD must contain at least 6 characters")
-
-ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
+ADMIN_PASSWORD_HASH = hashlib.sha256(ADMIN_PASSWORD.encode()).hexdigest()
 MONETAG_PLAYER_URL = os.environ.get("MONETAG_PLAYER_URL", "").strip()
 
-(
-    WAIT_NEW_CAT,
-    WAIT_VID_CAT,
-    WAIT_VID_CMD,
-    WAIT_VID_TITLE,
-    WAIT_VID_URL,
-    WAIT_BULK_TEXT,
-    WAIT_EDIT_TITLE,
-    WAIT_EDIT_URL,
-) = range(8)
-
+WAIT_NEW_CAT, WAIT_VID_CAT, WAIT_VID_CMD, WAIT_VID_TITLE, WAIT_VID_URL, WAIT_BULK_TEXT, WAIT_EDIT_TITLE, WAIT_EDIT_URL = range(8)
 authenticated_admins = set()
 
 
-def init_db() -> None:
-    directory = os.path.dirname(os.path.abspath(DB_PATH))
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-
+def init_db():
+    os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS categories (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT UNIQUE NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS videos (
-                command TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                url TEXT NOT NULL,
-                category TEXT NOT NULL DEFAULT 'General',
-                views INTEGER DEFAULT 0
-            )
-            """
-        )
-        cols = [row[1] for row in conn.execute("PRAGMA table_info(videos)").fetchall()]
-        if "category" not in cols:
+        conn.execute("CREATE TABLE IF NOT EXISTS categories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL)")
+        conn.execute("""CREATE TABLE IF NOT EXISTS videos (
+            command TEXT PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'General', views INTEGER DEFAULT 0)""")
+        columns = [row[1] for row in conn.execute("PRAGMA table_info(videos)")]
+        if "category" not in columns:
             conn.execute("ALTER TABLE videos ADD COLUMN category TEXT NOT NULL DEFAULT 'General'")
-
-        for default_cat in ("General", "Tutorials", "Movies"):
-            conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (default_cat,))
-
+        for category in ("General", "Tutorials", "Movies"):
+            conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (category,))
         if conn.execute("SELECT COUNT(*) FROM videos").fetchone()[0] == 0:
             conn.execute(
                 "INSERT INTO videos (command, title, url, category) VALUES (?, ?, ?, ?)",
@@ -107,17 +64,17 @@ def init_db() -> None:
 
 def get_categories():
     with sqlite3.connect(DB_PATH) as conn:
-        return [row[0] for row in conn.execute("SELECT name FROM categories ORDER BY id ASC").fetchall()]
+        return [r[0] for r in conn.execute("SELECT name FROM categories ORDER BY id")]
 
 
-def add_category(name: str) -> None:
-    clean_name = name.strip()[:30]
-    if clean_name:
+def add_category(name):
+    name = name.strip()[:30]
+    if name:
         with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (clean_name,))
+            conn.execute("INSERT OR IGNORE INTO categories (name) VALUES (?)", (name,))
 
 
-def delete_category(name: str) -> None:
+def delete_category(name):
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("DELETE FROM categories WHERE name = ?", (name,))
         conn.execute("UPDATE videos SET category = 'General' WHERE category = ?", (name,))
@@ -125,96 +82,66 @@ def delete_category(name: str) -> None:
 
 def get_all_videos():
     with sqlite3.connect(DB_PATH) as conn:
-        return conn.execute(
-            "SELECT command, title, url, category, views FROM videos ORDER BY category, command"
-        ).fetchall()
+        return conn.execute("SELECT command, title, url, category, views FROM videos ORDER BY category, command").fetchall()
 
 
-def get_videos_by_category(category: str):
+def get_videos_by_category(category):
     with sqlite3.connect(DB_PATH) as conn:
-        return conn.execute(
-            "SELECT command, title, url, views FROM videos WHERE category = ? ORDER BY command",
-            (category,),
-        ).fetchall()
+        return conn.execute("SELECT command, title, url, views FROM videos WHERE category = ? ORDER BY command", (category,)).fetchall()
 
 
-def get_video(command: str):
+def get_video(command):
     with sqlite3.connect(DB_PATH) as conn:
-        return conn.execute(
-            "SELECT command, title, url, category, views FROM videos WHERE command = ?",
-            (command,),
-        ).fetchone()
+        return conn.execute("SELECT command, title, url, category, views FROM videos WHERE command = ?", (command,)).fetchone()
 
 
-def upsert_video(command: str, title: str, url: str, category: str = "General") -> None:
+def upsert_video(command, title, url, category="General"):
     add_category(category)
     clean_cmd = "".join(c for c in command.lower().strip("/") if c.isalnum() or c == "_")[:32]
     if not clean_cmd:
         raise ValueError("Command must contain letters or numbers")
-
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute(
-            """
-            INSERT INTO videos (command, title, url, category)
-            VALUES (?, ?, ?, ?)
-            ON CONFLICT(command) DO UPDATE SET
-                title=excluded.title,
-                url=excluded.url,
-                category=excluded.category
-            """,
-            (clean_cmd, title.strip(), url.strip(), category.strip()),
-        )
+        conn.execute("""INSERT INTO videos (command, title, url, category) VALUES (?, ?, ?, ?)
+            ON CONFLICT(command) DO UPDATE SET title=excluded.title, url=excluded.url, category=excluded.category""",
+            (clean_cmd, title.strip(), url.strip(), category.strip()))
 
 
-def delete_video(command: str) -> bool:
+def delete_video(command):
     with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.execute("DELETE FROM videos WHERE command = ?", (command.lower().strip("/"),))
-        return cur.rowcount > 0
+        return conn.execute("DELETE FROM videos WHERE command = ?", (command.lower().strip("/"),)).rowcount > 0
 
 
-def build_watch_url(video_url: str, title: str, cmd: str) -> str:
+def build_watch_url(video_url, title, cmd):
     if not MONETAG_PLAYER_URL:
         return video_url
-
-    from urllib.parse import quote
-
-    sep = "&" if "?" in MONETAG_PLAYER_URL else "?"
-    return (
-        f"{MONETAG_PLAYER_URL}{sep}"
-        f"url={quote(video_url, safe='')}&title={quote(title, safe='')}&cmd={quote(cmd, safe='')}"
-    )
+    separator = "&" if "?" in MONETAG_PLAYER_URL else "?"
+    return f"{MONETAG_PLAYER_URL}{separator}url={quote(video_url, safe='')}&title={quote(title, safe='')}&cmd={quote(cmd, safe='')}"
 
 
-async def sync_bot_commands(app: Application) -> None:
-    commands = [
-        BotCommand("start", "Browse video categories"),
-        BotCommand("admin", "Admin control panel"),
-    ]
-    for cmd, title, _, cat, _ in get_all_videos():
-        clean_cmd = "".join(c for c in cmd.lower() if c.isalnum() or c == "_")[:32]
-        if clean_cmd:
-            commands.append(BotCommand(clean_cmd, f"[{cat}] {title[:40]}"))
+async def sync_bot_commands(app):
+    commands = [BotCommand("start", "Browse video categories"), BotCommand("admin", "Admin control panel")]
+    for cmd, title, _, category, _ in get_all_videos():
+        clean = "".join(c for c in cmd.lower() if c.isalnum() or c == "_")[:32]
+        if clean:
+            commands.append(BotCommand(clean, f"[{category}] {title[:40]}"))
     await app.bot.set_my_commands(commands[:100])
 
 
-def is_authorized_user(user) -> bool:
+def is_authorized_user(user):
     if not user or user.id != SUPER_ADMIN_ID:
         return False
-    if SUPER_ADMIN_USERNAME and user.username:
-        return user.username.lower() == SUPER_ADMIN_USERNAME.lower()
-    return True
+    return not (SUPER_ADMIN_USERNAME and user.username) or user.username.lower() == SUPER_ADMIN_USERNAME
 
 
-def is_privileged(user) -> bool:
+def is_privileged(user):
     return is_authorized_user(user) and user.id in authenticated_admins
 
 
-def build_category_browser() -> InlineKeyboardMarkup:
-    buttons = []
-    row = []
-    for cat in get_categories():
-        count = len(get_videos_by_category(cat))
-        row.append(InlineKeyboardButton(f"📁 {cat} ({count})", callback_data=f"cat_{cat}"))
+def category_keyboard():
+    buttons, row = [], []
+    for category in get_categories():
+        count = len(get_videos_by_category(category))
+        row.append(InlineKeyboardButton(f"📁 {category} ({count})", callback_data=f"cat_{category}"))
         if len(row) == 2:
             buttons.append(row)
             row = []
@@ -224,430 +151,285 @@ def build_category_browser() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(buttons)
 
 
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "🎬 **Video Library — Choose a Category**\n"
-        "Tap a category folder below or type `/command` directly:",
-        parse_mode="Markdown",
-        reply_markup=build_category_browser(),
-    )
+        "🎬 **Video Library — Choose a Category**\nTap a category folder below or type `/command` directly:",
+        parse_mode="Markdown", reply_markup=category_keyboard())
 
 
-async def public_category_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def public_category_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-
     if query.data == "browse_cats":
-        await query.edit_message_text(
-            "🎬 **Video Library — Choose a Category**\n"
-            "Tap a category folder below:",
-            parse_mode="Markdown",
-            reply_markup=build_category_browser(),
-        )
+        await query.edit_message_text("🎬 **Video Library — Choose a Category**\nTap a category folder below:",
+                                      parse_mode="Markdown", reply_markup=category_keyboard())
         return
-
     selected = query.data.replace("cat_", "", 1)
     if selected == "ALL":
         videos = get_all_videos()
         header = "📋 **All Published Videos**\n\n"
-        lines = [f"• /{cmd} — **{title}** _({cat})_ • {views}👁" for cmd, title, _, cat, views in videos]
+        lines = [f"• /{cmd} — **{title}** _({category})_ • {views}👁" for cmd, title, _, category, views in videos]
     else:
         videos = get_videos_by_category(selected)
         header = f"📁 **Category: {selected}**\n\n"
         lines = [f"• /{cmd} — **{title}** • {views}👁" for cmd, title, _, views in videos]
-
     body = "\n".join(lines) if lines else "_No videos in this category yet._"
-    back_kb = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back to Categories", callback_data="browse_cats")]])
-    await query.edit_message_text(header + body, parse_mode="Markdown", reply_markup=back_kb)
+    back = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back to Categories", callback_data="browse_cats")]])
+    await query.edit_message_text(header + body, parse_mode="Markdown", reply_markup=back)
 
 
-async def dynamic_video_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def dynamic_video_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw_cmd = update.message.text.split()[0].lstrip("/").split("@")[0].lower()
     video = get_video(raw_cmd)
-
     if not video:
         await update.message.reply_text("❓ Unknown command. Send /start to browse categories.")
         return
-
-    cmd, title, url, cat, views = video
+    cmd, title, url, category, views = video
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("UPDATE videos SET views = views + 1 WHERE command = ?", (cmd,))
-
-    watch_url = build_watch_url(url, title, cmd)
     buttons = [
-        [InlineKeyboardButton("▶️ Watch Video (In-App)", web_app=WebAppInfo(url=watch_url))],
+        [InlineKeyboardButton("▶️ Watch Video (In-App)", web_app=WebAppInfo(url=build_watch_url(url, title, cmd)))],
         [InlineKeyboardButton("🌐 Open Link in Browser", url=url)],
-        [InlineKeyboardButton(f"📁 More in {cat}", callback_data=f"cat_{cat}")],
+        [InlineKeyboardButton(f"📁 More in {category}", callback_data=f"cat_{category}")],
     ]
     if is_privileged(update.effective_user):
         buttons.append([InlineKeyboardButton(f"✏️ Edit /{cmd}", callback_data=f"edit_{cmd}")])
-
     await update.message.reply_text(
-        f"🎬 **{title}**\n"
-        f"📁 Category: **{cat}**\n"
-        f"Command: `/{cmd}` • Views: {views + 1}",
-        parse_mode="Markdown",
-        reply_markup=InlineKeyboardMarkup(buttons),
-    )
+        f"🎬 **{title}**\n📁 Category: **{category}**\nCommand: `/{cmd}` • Views: {views + 1}",
+        parse_mode="Markdown", reply_markup=InlineKeyboardMarkup(buttons))
 
 
-async def login(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def login(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not is_authorized_user(user):
         await update.message.reply_text("⛔ Access denied. Unauthorized admin account.")
         return
-
     if not context.args:
         await update.message.reply_text("Usage: `/login <password>`", parse_mode="Markdown")
         return
-
-    attempt_hash = hashlib.sha256(context.args[0].encode()).hexdigest()
+    attempt = hashlib.sha256(context.args[0].encode()).hexdigest()
     try:
         await update.message.delete()
     except Exception:
         pass
-
-    if attempt_hash == ADMIN_PASSWORD_HASH:
+    if attempt == ADMIN_PASSWORD_HASH:
         authenticated_admins.add(user.id)
         await update.effective_chat.send_message(
-            f"✅ Welcome **@{SUPER_ADMIN_USERNAME}**! Admin session unlocked.\n"
-            "Send /admin to manage videos & categories.",
-            parse_mode="Markdown",
-        )
+            f"✅ Welcome **@{SUPER_ADMIN_USERNAME}**! Admin session unlocked.\nSend /admin to manage videos & categories.",
+            parse_mode="Markdown")
     else:
         await update.effective_chat.send_message("❌ Invalid admin password.")
 
 
-async def logout(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def logout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     authenticated_admins.discard(update.effective_user.id)
     await update.message.reply_text("🔒 Admin session locked.")
 
 
-def build_admin_panel_markup() -> InlineKeyboardMarkup:
+def admin_keyboard():
     keyboard = [
-        [
-            InlineKeyboardButton("➕ Add Video", callback_data="admin_add"),
-            InlineKeyboardButton("⚡ Bulk Add Videos", callback_data="admin_bulk"),
-        ],
+        [InlineKeyboardButton("➕ Add Video", callback_data="admin_add"), InlineKeyboardButton("⚡ Bulk Add Videos", callback_data="admin_bulk")],
         [InlineKeyboardButton("📁 Manage Categories", callback_data="admin_cats")],
     ]
-    for cmd, title, _, cat, views in get_all_videos():
-        keyboard.append([
-            InlineKeyboardButton(f"✏️ /{cmd} [{cat}] ({views}👁)", callback_data=f"edit_{cmd}"),
-            InlineKeyboardButton("🗑", callback_data=f"del_{cmd}"),
-        ])
+    for cmd, _, _, category, views in get_all_videos():
+        keyboard.append([InlineKeyboardButton(f"✏️ /{cmd} [{category}] ({views}👁)", callback_data=f"edit_{cmd}"),
+                         InlineKeyboardButton("🗑", callback_data=f"del_{cmd}")])
     keyboard.append([InlineKeyboardButton("🔒 Logout Admin", callback_data="admin_logout")])
     return InlineKeyboardMarkup(keyboard)
 
 
-async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not is_authorized_user(user):
         await update.message.reply_text("⛔ Unauthorized.")
-        return
-    if user.id not in authenticated_admins:
+    elif user.id not in authenticated_admins:
+        await update.message.reply_text("🔐 Admin panel is locked. Unlock it first with:\n`/login <password>`", parse_mode="Markdown")
+    else:
         await update.message.reply_text(
-            "🔐 Admin panel is locked. Unlock it first with:\n"
-            "`/login <password>`",
-            parse_mode="Markdown",
-        )
-        return
-
-    await update.message.reply_text(
-        f"🛠 **Privileged Admin Manager (@{SUPER_ADMIN_USERNAME})**\n"
-        "Add single videos, bulk-import multiple links at once, or manage categories:",
-        parse_mode="Markdown",
-        reply_markup=build_admin_panel_markup(),
-    )
+            f"🛠 **Privileged Admin Manager (@{SUPER_ADMIN_USERNAME})**\nAdd single videos, bulk-import multiple links, or manage categories:",
+            parse_mode="Markdown", reply_markup=admin_keyboard())
 
 
-async def quick_add_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Usage: /quickadd Category | command | Title | https://url"""
+async def quick_add_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_privileged(update.effective_user):
         await update.message.reply_text("🔒 Admin login required (`/login <password>`).", parse_mode="Markdown")
         return
-
-    raw_text = update.message.text.partition(" ")[2].strip()
-    parts = [p.strip() for p in raw_text.split("|")]
+    parts = [part.strip() for part in update.message.text.partition(" ")[2].split("|")]
     if len(parts) != 4 or not parts[3].startswith("https://"):
         await update.message.reply_text(
-            "⚡ **Fast One-Line Add Usage:**\n"
-            "`/quickadd Category | command | Video Title | https://your-url.com`\n\n"
-            "Example:\n"
-            "`/quickadd Tutorials | ep1 | Python Setup | https://youtube.com/watch?v=xyz`",
-            parse_mode="Markdown",
-        )
+            "⚡ **Fast One-Line Add Usage:**\n`/quickadd Category | command | Video Title | https://your-url.com`\n\nExample:\n`/quickadd Tutorials | ep1 | Python Setup | https://youtube.com/watch?v=xyz`",
+            parse_mode="Markdown")
         return
-
-    cat, cmd, title, url = parts
-    upsert_video(cmd, title, url, cat)
+    category, cmd, title, url = parts
+    upsert_video(cmd, title, url, category)
     await sync_bot_commands(context.application)
-    await update.message.reply_text(
-        f"✅ Added `/{cmd.lower().lstrip('/')}` to **{cat}** ({title})!",
-        parse_mode="Markdown",
-    )
+    await update.message.reply_text(f"✅ Added `/{cmd.lstrip('/')}` to **{category}** ({title})!", parse_mode="Markdown")
 
 
-async def wizard_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def wizard_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-
     if not is_privileged(query.from_user):
         await query.edit_message_text("🔒 Admin session expired. Use `/login <password>`.")
         return ConversationHandler.END
-
     data = query.data
-
     if data == "admin_add":
-        cats = get_categories()
-        kb = [[InlineKeyboardButton(f"📁 {c}", callback_data=f"pickcat_{c}")] for c in cats]
-        kb.append([InlineKeyboardButton("❌ Cancel", callback_data="wizard_cancel")])
-        await query.edit_message_text(
-            "1️⃣ **Step 1/4 — Choose a Category** for the new video:",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup(kb),
-        )
+        keyboard = [[InlineKeyboardButton(f"📁 {cat}", callback_data=f"pickcat_{cat}")] for cat in get_categories()]
+        keyboard.append([InlineKeyboardButton("❌ Cancel", callback_data="wizard_cancel")])
+        await query.edit_message_text("1️⃣ **Step 1/4 — Choose a Category** for the new video:", parse_mode="Markdown", reply_markup=InlineKeyboardMarkup(keyboard))
         return WAIT_VID_CAT
-
     if data == "admin_bulk":
         await query.edit_message_text(
-            "⚡ **Bulk Add Videos**\n"
-            "Send multiple lines at once using this format:\n"
-            "`Category | command | Title | https://url`\n\n"
-            "Example:\n"
-            "`Movies | action1 | Action Trailer | https://youtu.be/abc`\n"
-            "`Tutorials | lesson1 | Intro Lesson | https://youtu.be/def`\n\n"
-            "(Send /cancel to abort)",
-            parse_mode="Markdown",
-        )
+            "⚡ **Bulk Add Videos**\nSend multiple lines using this format:\n`Category | command | Title | https://url`\n\nExample:\n`Movies | action1 | Action Trailer | https://youtu.be/abc`\n`Tutorials | lesson1 | Intro Lesson | https://youtu.be/def`\n\n(Send /cancel to abort)",
+            parse_mode="Markdown")
         return WAIT_BULK_TEXT
-
     if data == "cat_new":
-        await query.edit_message_text(
-            "📁 Send the **new Category name** (e.g., `Action Movies`, `Course 1`):\n"
-            "(Send /cancel to abort)",
-            parse_mode="Markdown",
-        )
+        await query.edit_message_text("📁 Send the **new Category name** (e.g., `Action Movies`):\n(Send /cancel to abort)", parse_mode="Markdown")
         return WAIT_NEW_CAT
-
     if data.startswith("edit_"):
         cmd = data.replace("edit_", "", 1)
-        vid = get_video(cmd)
-        if not vid:
+        video = get_video(cmd)
+        if not video:
             await query.edit_message_text("⚠️ Video not found.")
             return ConversationHandler.END
-        context.user_data["target_cmd"] = cmd
-        context.user_data["target_cat"] = vid[3]
+        context.user_data.update(target_cmd=cmd, target_cat=video[3], old_title=video[1])
         await query.edit_message_text(
-            f"✏️ Editing `/{cmd}` (Current: **{vid[1]}** in _{vid[3]}_).\n"
-            "Send the **new Title** (or send `.` to keep current title, /cancel to abort):",
-            parse_mode="Markdown",
-        )
-        context.user_data["old_title"] = vid[1]
+            f"✏️ Editing `/{cmd}` (Current: **{video[1]}** in _{video[3]}_).\nSend the **new Title** (or `.` to keep it):",
+            parse_mode="Markdown")
         return WAIT_EDIT_TITLE
-
     return ConversationHandler.END
 
 
-async def pick_video_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def pick_video_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
     if query.data == "wizard_cancel":
         await query.edit_message_text("❌ Cancelled.")
         return ConversationHandler.END
-
-    cat = query.data.replace("pickcat_", "", 1)
-    context.user_data["target_cat"] = cat
-    await query.edit_message_text(
-        f"📁 Category: **{cat}**\n\n"
-        "2️⃣ **Step 2/4 — Send the `/command` name** (letters/numbers only, e.g. `ep1`):",
-        parse_mode="Markdown",
-    )
+    category = query.data.replace("pickcat_", "", 1)
+    context.user_data["target_cat"] = category
+    await query.edit_message_text(f"📁 Category: **{category}**\n\n2️⃣ **Step 2/4 — Send the `/command` name**:", parse_mode="Markdown")
     return WAIT_VID_CMD
 
 
-async def receive_vid_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    cmd = "".join(c for c in update.message.text.strip().lstrip("/").lower() if c.isalnum() or c == "_")
+async def receive_vid_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cmd = "".join(c for c in update.message.text.strip().lstrip("/").lower() if c.isalnum() or c == "_")[:32]
     if not cmd:
         await update.message.reply_text("⚠️ Invalid command name. Use letters/numbers only:")
         return WAIT_VID_CMD
-
-    context.user_data["target_cmd"] = cmd[:32]
-    await update.message.reply_text(
-        f"3️⃣ **Step 3/4 — Send the Video Title** for `/{cmd[:32]}`:",
-        parse_mode="Markdown",
-    )
+    context.user_data["target_cmd"] = cmd
+    await update.message.reply_text(f"3️⃣ **Step 3/4 — Send the Video Title** for `/{cmd}`:", parse_mode="Markdown")
     return WAIT_VID_TITLE
 
 
-async def receive_vid_title(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def receive_vid_title(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["target_title"] = update.message.text.strip()
-    await update.message.reply_text(
-        "4️⃣ **Step 4/4 — Send the `https://` Video URL**:",
-        parse_mode="Markdown",
-    )
+    await update.message.reply_text("4️⃣ **Step 4/4 — Send the `https://` Video URL**:", parse_mode="Markdown")
     return WAIT_VID_URL
 
 
-async def receive_vid_url(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def receive_vid_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
     url = update.message.text.strip()
     if not url.startswith("https://"):
         await update.message.reply_text("⚠️ URL must start with `https://`. Try again:")
         return WAIT_VID_URL
-
-    cmd = context.user_data["target_cmd"]
-    title = context.user_data["target_title"]
-    cat = context.user_data["target_cat"]
-    upsert_video(cmd, title, url, cat)
+    cmd, title, category = (context.user_data[k] for k in ("target_cmd", "target_title", "target_cat"))
+    upsert_video(cmd, title, url, category)
     await sync_bot_commands(context.application)
-
-    await update.message.reply_text(
-        f"✅ Saved `/{cmd}` under **{cat}**!\n"
-        "Send /admin to add another or /start to view.",
-        parse_mode="Markdown",
-    )
+    await update.message.reply_text(f"✅ Saved `/{cmd}` under **{category}**!\nSend /admin to add another or /start to view.", parse_mode="Markdown")
     return ConversationHandler.END
 
 
-async def receive_bulk_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    lines = update.message.text.strip().splitlines()
-    added = 0
-    errors = []
-
-    for idx, line in enumerate(lines, start=1):
+async def receive_bulk_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    added, errors = 0, []
+    for index, line in enumerate(update.message.text.strip().splitlines(), start=1):
         if not line.strip():
             continue
-        parts = [p.strip() for p in line.split("|")]
+        parts = [part.strip() for part in line.split("|")]
         if len(parts) != 4 or not parts[3].startswith("https://"):
-            errors.append(f"Line {idx}: invalid format or missing https://")
+            errors.append(f"Line {index}: invalid format or missing https://")
             continue
-        cat, cmd, title, url = parts
-        upsert_video(cmd, title, url, cat)
+        category, cmd, title, url = parts
+        upsert_video(cmd, title, url, category)
         added += 1
-
-    if added > 0:
+    if added:
         await sync_bot_commands(context.application)
-
-    msg = f"✅ Bulk import complete: **{added}** video(s) saved."
+    message = f"✅ Bulk import complete: **{added}** video(s) saved."
     if errors:
-        msg += "\n⚠️ Skipped:\n" + "\n".join(errors[:5])
-    await update.message.reply_text(msg, parse_mode="Markdown")
+        message += "\n⚠️ Skipped:\n" + "\n".join(errors[:5])
+    await update.message.reply_text(message, parse_mode="Markdown")
     return ConversationHandler.END
 
 
-async def receive_new_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    cat_name = update.message.text.strip()
-    add_category(cat_name)
-    await update.message.reply_text(
-        f"✅ Category **{cat_name}** created! Use /admin to assign videos to it.",
-        parse_mode="Markdown",
-    )
+async def receive_new_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    category = update.message.text.strip()
+    add_category(category)
+    await update.message.reply_text(f"✅ Category **{category}** created! Use /admin to assign videos to it.", parse_mode="Markdown")
     return ConversationHandler.END
 
 
-async def receive_edit_title(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    txt = update.message.text.strip()
-    context.user_data["target_title"] = context.user_data["old_title"] if txt == "." else txt
-    await update.message.reply_text(
-        "Now send the **new `https://` Video URL**:",
-        parse_mode="Markdown",
-    )
+async def receive_edit_title(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    text = update.message.text.strip()
+    context.user_data["target_title"] = context.user_data["old_title"] if text == "." else text
+    await update.message.reply_text("Now send the **new `https://` Video URL**:", parse_mode="Markdown")
     return WAIT_EDIT_URL
 
 
-async def receive_edit_url(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def receive_edit_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
     url = update.message.text.strip()
     if not url.startswith("https://"):
         await update.message.reply_text("⚠️ URL must start with `https://`. Try again:")
         return WAIT_EDIT_URL
-
-    cmd = context.user_data["target_cmd"]
-    title = context.user_data["target_title"]
-    cat = context.user_data["target_cat"]
-    upsert_video(cmd, title, url, cat)
+    cmd, title, category = (context.user_data[k] for k in ("target_cmd", "target_title", "target_cat"))
+    upsert_video(cmd, title, url, category)
     await sync_bot_commands(context.application)
-
-    await update.message.reply_text(
-        f"✅ Updated `/{cmd}` (**{title}**)!”,
-        parse_mode="Markdown",
-    )
+    await update.message.reply_text(f"✅ Updated `/{cmd}` (**{title}**)!", parse_mode="Markdown")
     return ConversationHandler.END
 
 
-async def cancel_wizard(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def cancel_wizard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("❌ Cancelled.")
     return ConversationHandler.END
 
 
-async def admin_callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def admin_callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-
     if not is_privileged(query.from_user):
         await query.edit_message_text("🔒 Admin session locked. Run `/login <password>`.")
         return
-
     data = query.data
-
     if data == "admin_home":
-        await query.edit_message_text(
-            f"🛠 **Privileged Admin Manager (@{SUPER_ADMIN_USERNAME})**\n"
-            "Select an action below:",
-            parse_mode="Markdown",
-            reply_markup=build_admin_panel_markup(),
-        )
-
+        await query.edit_message_text(f"🛠 **Privileged Admin Manager (@{SUPER_ADMIN_USERNAME})**\nSelect an action below:", parse_mode="Markdown", reply_markup=admin_keyboard())
     elif data == "admin_cats":
-        cats = get_categories()
-        kb = [[InlineKeyboardButton("➕ Create New Category", callback_data="cat_new")]]
-        for cat in cats:
-            if cat != "General":
-                kb.append([InlineKeyboardButton(f"🗑 Delete '{cat}'", callback_data=f"delcat_{cat}")])
-        kb.append([InlineKeyboardButton("⬅️ Back to Admin Panel", callback_data="admin_home")])
-        await query.edit_message_text(
-            "📁 **Category Manager**\n"
-            "Create new category folders or remove old ones (videos move to General):",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup(kb),
-        )
-
+        keyboard = [[InlineKeyboardButton("➕ Create New Category", callback_data="cat_new")]]
+        keyboard.extend([[InlineKeyboardButton(f"🗑 Delete '{cat}'", callback_data=f"delcat_{cat}")] for cat in get_categories() if cat != "General"])
+        keyboard.append([InlineKeyboardButton("⬅️ Back to Admin Panel", callback_data="admin_home")])
+        await query.edit_message_text("📁 **Category Manager**\nCreate categories or remove old ones (videos move to General):", parse_mode="Markdown", reply_markup=InlineKeyboardMarkup(keyboard))
     elif data.startswith("delcat_"):
-        cat_name = data.replace("delcat_", "", 1)
-        delete_category(cat_name)
+        category = data.replace("delcat_", "", 1)
+        delete_category(category)
         await sync_bot_commands(context.application)
-        await query.edit_message_text(
-            f"🗑 Deleted category **{cat_name}** (videos moved to General).",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="admin_cats")]]),
-        )
-
+        await query.edit_message_text(f"🗑 Deleted category **{category}** (videos moved to General).", parse_mode="Markdown", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back", callback_data="admin_cats")]]))
     elif data.startswith("del_"):
         cmd = data.replace("del_", "", 1)
         delete_video(cmd)
         await sync_bot_commands(context.application)
-        await query.edit_message_text(
-            f"🗑 Deleted `/{cmd}`.",
-            parse_mode="Markdown",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back to Admin", callback_data="admin_home")]]),
-        )
-
+        await query.edit_message_text(f"🗑 Deleted `/{cmd}`.", parse_mode="Markdown", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Back to Admin", callback_data="admin_home")]]))
     elif data == "admin_logout":
         authenticated_admins.discard(query.from_user.id)
         await query.edit_message_text("🔒 Logged out of admin session.")
 
 
-async def post_init(application: Application) -> None:
+async def post_init(application: Application):
     await sync_bot_commands(application)
 
 
-def main() -> None:
+def main():
     init_db()
     application = Application.builder().token(TOKEN).post_init(post_init).build()
-
-    conv_handler = ConversationHandler(
-        entry_points=[
-            CallbackQueryHandler(wizard_entry, pattern=r"^(admin_add|admin_bulk|cat_new|edit_)")
-        ],
+    conversation = ConversationHandler(
+        entry_points=[CallbackQueryHandler(wizard_entry, pattern=r"^(admin_add|admin_bulk|cat_new|edit_)")],
         states={
             WAIT_VID_CAT: [CallbackQueryHandler(pick_video_category, pattern=r"^(pickcat_|wizard_cancel)")],
             WAIT_VID_CMD: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_vid_cmd)],
@@ -660,17 +442,15 @@ def main() -> None:
         },
         fallbacks=[CommandHandler("cancel", cancel_wizard)],
     )
-
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("login", login))
     application.add_handler(CommandHandler("logout", logout))
     application.add_handler(CommandHandler("admin", admin_panel))
     application.add_handler(CommandHandler("quickadd", quick_add_command))
-    application.add_handler(conv_handler)
+    application.add_handler(conversation)
     application.add_handler(CallbackQueryHandler(public_category_callback, pattern=r"^(cat_|browse_cats)"))
     application.add_handler(CallbackQueryHandler(admin_callbacks))
     application.add_handler(MessageHandler(filters.COMMAND, dynamic_video_command))
-
     print("Video Admin Bot with Monetag Mini App support is running...")
     application.run_polling(allowed_updates=Update.ALL_TYPES)
 
