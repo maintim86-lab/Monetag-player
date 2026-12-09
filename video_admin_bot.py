@@ -41,12 +41,15 @@ except ValueError as exc:
 SUPER_ADMIN_USERNAME = os.environ.get("SUPER_ADMIN_USERNAME", "").lstrip("@").lower()
 
 try:
+    
     admin_password = os.environ["ADMIN_PASSWORD"]
+    admin_password_hash = hashlib.sha256(admin_password.encode()).hexdigest()
+    if attempt_hash == admin_password_hash:
 except KeyError as exc:
     raise RuntimeError("ADMIN_PASSWORD environment variable is missing") from exc
 
-if len(admin_password) < 12:
-    raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters")
+if len(admin_password) < 6:
+    raise RuntimeError("ADMIN_PASSWORD must contain at least 6 characters")
 
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
