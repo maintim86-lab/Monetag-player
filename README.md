@@ -1,41 +1,23 @@
-# Monetag Player / Telegram Video Library
+# Telegram Video Library
 
-A Telegram bot manages the SQLite video catalogue. `monetag_player.html` is a static Telegram Mini App frontend (for example, on GitHub Pages), and `api_server.py` exposes the same SQLite catalogue and uploaded thumbnails over HTTPS.
+The Telegram bot manages the catalogue in SQLite. The Telegram Mini App is served as a static page (GitHub Pages works); the Flask API serves the same catalogue and uploaded cover images. Bot and API must use the same persistent `DB_PATH` and `MEDIA_DIR`.
 
-## Run the bot and API
+## Environment
 
-Run both processes on the same host, or configure them to share the same SQLite database and media directory. The API is read-only for catalogue data; admin writes stay in Telegram.
+Set these on Railway for both the bot and API services:
 
-Install dependencies:
+- `TELEGRAM_TOKEN`, `SUPER_ADMIN_ID`, `ADMIN_PASSWORD` (minimum six characters; use a strong unique password)
+- `DB_PATH=/app/data/videos.db` and `MEDIA_DIR=/app/data/media` (or paths under your mounted persistent volume)
+- `MONETAG_PLAYER_URL=https://maintim86-lab.github.io/Monetag-player/monetag_player.html`
+- `PUBLIC_API_URL=https://your-api-service-domain` (public HTTPS URL, no trailing slash)
+- `CORS_ORIGINS=https://maintim86-lab.github.io`
 
-```bash
-pip install -r requirements.txt
-```
+Install packages with `pip install -r requirements.txt`. Run `python video_admin_bot.py` for the bot and `python api_server.py` for the API, each as separate Railway services sharing the same persistent volume. Do not rely on Railway's ephemeral filesystem for the database or uploaded images. The API must be exposed over HTTPS. Configure the Mini App URL and public API URL before use; the bot appends `api=...` to Mini App links.
 
-Configure environment variables for both processes:
+## Data and image uploads
 
-- `TELEGRAM_TOKEN`
-- `SUPER_ADMIN_ID`
-- `ADMIN_PASSWORD` (minimum six characters; use a strong unique password)
-- `DB_PATH` (same persistent database path for the bot and API; default `videos.db`)
-- `MEDIA_DIR` (same persistent media directory for the bot and API; default `media`)
-- `MONETAG_PLAYER_URL` (public HTTPS URL of the deployed Mini App, e.g. GitHub Pages)
-- `PUBLIC_API_URL` (public HTTPS base URL for the API, e.g. `https://api.example.com`; no trailing slash)
-- `CORS_ORIGINS` (comma-separated allowed frontend origins, e.g. `https://maintim86-lab.github.io`; `*` is the development default)
+The API automatically adds the nullable `photo_path` column to an existing `videos` table, preserving old rows and their view counts. Existing videos remain available and show a placeholder until you add a cover.
 
-Start separate processes:
+In Telegram, `/login <password>` then `/admin` → Add video. Send category, command, title, HTTPS URL, then upload an image; a new bot-created video is only saved after its cover is uploaded. To update a video cover through the bot's edit flow, send an image, or use `/skip` to keep its current cover. Supported images are JPEG, PNG, and WebP, up to 5 MB; they are normalized to JPEG in the shared media directory. The hidden Mini App admin can also create/edit/delete videos; it requires Telegram's signed admin identity and the admin password, and new videos require a cover upload.
 
-```bash
-python video_admin_bot.py
-python api_server.py
-```
-
-Expose `api_server.py` through a production WSGI server and HTTPS reverse proxy before publishing it. GitHub Pages is static hosting; it cannot run this API or access the bot's SQLite file. The API host must share persistent storage with the bot, and `PUBLIC_API_URL` must be reachable by browsers.
-
-## Telegram setup
-
-Deploy `monetag_player.html` to GitHub Pages, set its HTTPS URL as `MONETAG_PLAYER_URL`, and set the API's HTTPS address as `PUBLIC_API_URL`. Restart both processes. The bot's `/start` menu and video buttons open the Mini App with the API URL parameter.
-
-To add a video, use `/login <password>`, then `/admin` → **Add Video**. Complete category, command, title and HTTPS URL, then upload a photo when prompted. New videos cannot be saved until the photo is received. Existing videos without photos show a placeholder until edited with a thumbnail.
-
-The API endpoints are `GET /api/health`, `GET /api/categories`, and `GET /api/videos` (supports `category`, `q`, `limit`, and `offset`). Thumbnails are served from `/media/<generated-filename>`.
+The public read-only endpoints are `GET /api/health`, `/api/categories`, and `/api/videos` (supports `category`, `q`, `limit`, `offset`). Admin endpoints use an expiring token: `POST /api/admin/login`, `POST /api/admin/videos`, `PUT /api/admin/videos/<command>`, and `DELETE /api/admin/videos/<command>`. Telegram `initData` is verified server-side; never trust browser-provided Telegram user IDs. The admin interface is hidden by a five-tap gesture on the app logo, but authorization is enforced by the API, not by hiding the interface.

@@ -2,281 +2,76 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Video Library</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="//libtl.com/sdk.js" data-zone="12406792" data-sdk="show_12406792"></script>
+  <script src="https://libtl.com/sdk.js" data-zone="12406792" data-sdk="show_12406792"></script>
   <style>
-    :root {
-      --bg: var(--tg-theme-bg-color, #0f1115);
-      --surface: var(--tg-theme-secondary-bg-color, #181b21);
-      --text: var(--tg-theme-text-color, #f5f7fa);
-      --hint: var(--tg-theme-hint-color, #98a0ae);
-      --button: var(--tg-theme-button-color, #2481cc);
-      --button-text: var(--tg-theme-button-text-color, #fff);
-      --card: rgba(255,255,255,.07);
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
-    }
-    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; background: var(--button); font-size: 20px; }
-    h1 { margin: 0; font-size: 21px; }
-    .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-weight: 800; }
-    .search { position: relative; margin-bottom: 18px; }
-    .search input {
-      width: 100%; height: 48px; border: 0; border-radius: 15px;
-      background: var(--surface); color: var(--text); padding: 0 46px 0 15px;
-      font: inherit; outline: none;
-    }
-    .search span { position: absolute; right: 15px; top: 13px; color: var(--hint); }
-    .section-title { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; }
-    .section-title h2 { margin: 0; font-size: 16px; }
-    .section-title button { border: 0; background: none; color: var(--button); font-weight: 700; }
-    .categories { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
-    .category {
-      border: 0; min-height: 86px; border-radius: 18px; padding: 14px;
-      background: var(--card); color: var(--text); text-align: left;
-    }
-    .category strong { display: block; margin-top: 10px; font-size: 14px; }
-    .category span { color: var(--hint); font-size: 12px; }
-    .video-list { display: grid; gap: 10px; }
-    .video-card {
-      width: 100%; border: 0; border-radius: 18px; padding: 12px;
-      background: var(--surface); color: var(--text); display: grid;
-      grid-template-columns: 70px 1fr 28px; align-items: center; gap: 12px; text-align: left;
-    }
-    .thumbnail { width: 70px; height: 70px; border-radius: 14px; background: linear-gradient(135deg, var(--button), #7c4dff); display: grid; place-items: center; font-size: 24px; }
-    .video-info { min-width: 0; }
-    .video-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .video-info small { color: var(--hint); display: block; margin-top: 6px; }
-    .arrow { color: var(--hint); text-align: right; }
-    .empty { padding: 34px 12px; border-radius: 18px; background: var(--surface); color: var(--hint); text-align: center; }
-    .nav {
-      position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
-      height: 64px; border-radius: 22px; background: var(--surface);
-      display: grid; grid-template-columns: repeat(3,1fr); align-items: center;
-      box-shadow: 0 12px 30px rgba(0,0,0,.25); z-index: 20;
-    }
-    .nav button { border: 0; background: transparent; color: var(--hint); height: 100%; font-size: 11px; }
-    .nav button.active { color: var(--button); }
-    .nav b { display: block; font-size: 19px; margin-bottom: 2px; }
-    .player-screen { display: none; }
-    .player-card { background: var(--surface); border-radius: 22px; padding: 16px; }
-    .hero { height: 220px; border-radius: 18px; background: linear-gradient(135deg, var(--button), #7c4dff); display: grid; place-items: center; font-size: 70px; }
-    .player-card h2 { margin: 16px 0 6px; }
-    .meta { color: var(--hint); margin: 0 0 16px; }
-    .primary { width: 100%; height: 52px; border: 0; border-radius: 16px; background: var(--button); color: var(--button-text); font-size: 15px; font-weight: 800; }
-    .secondary { width: 100%; height: 52px; margin-top: 10px; border: 1px solid var(--card); border-radius: 16px; background: transparent; color: var(--text); font-weight: 700; }
-    .back { border: 0; background: transparent; color: var(--button); font-weight: 800; margin: 4px 0 14px; padding: 0; }
+    :root{--bg:var(--tg-theme-bg-color,#101218);--surface:var(--tg-theme-secondary-bg-color,#1b1f27);--text:var(--tg-theme-text-color,#f5f7fa);--hint:var(--tg-theme-hint-color,#9ba4b2);--accent:var(--tg-theme-button-color,#3489d5);--accent-text:var(--tg-theme-button-text-color,#fff);--line:rgba(255,255,255,.1)}
+    *{box-sizing:border-box}body{margin:0;padding:16px 16px calc(88px + env(safe-area-inset-bottom));background:var(--bg);color:var(--text);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}.brand{border:0;background:none;color:inherit;display:flex;align-items:center;gap:11px;padding:0;text-align:left}.brand-mark{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;background:var(--accent);font-size:20px}.brand h1{font-size:21px;margin:0}.header-spacer{flex:1}.status{font-size:12px;color:var(--hint)}
+    .search input{width:100%;height:48px;border:0;border-radius:15px;background:var(--surface);color:var(--text);padding:0 15px;font:inherit;outline:0}.section-title{display:flex;justify-content:space-between;align-items:center;margin:20px 0 11px}.section-title h2{font-size:16px;margin:0}.link-button{border:0;background:none;color:var(--accent);font-weight:700}
+    .categories{display:flex;gap:9px;overflow:auto;padding-bottom:4px}.category{white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);padding:10px 14px}.category.selected{background:var(--accent);color:var(--accent-text);border-color:transparent}
+    .video-list{display:grid;gap:11px}.video-card{display:grid;grid-template-columns:92px 1fr 22px;gap:12px;align-items:center;width:100%;border:0;border-radius:17px;padding:10px;background:var(--surface);color:var(--text);text-align:left}.thumb{width:92px;height:72px;border-radius:12px;object-fit:cover;background:linear-gradient(135deg,var(--accent),#7048c8)}.video-info{min-width:0}.video-info strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.video-info small{display:block;color:var(--hint);margin-top:7px}.arrow{color:var(--hint)}.empty,.notice{padding:26px 15px;border-radius:16px;background:var(--surface);color:var(--hint);text-align:center}.player{display:none}.back{border:0;background:none;color:var(--accent);font-weight:700;padding:5px 0 14px}.player-card{background:var(--surface);padding:14px;border-radius:20px}.hero{width:100%;height:220px;border-radius:15px;object-fit:cover;background:linear-gradient(135deg,var(--accent),#7048c8)}.player h2{margin:15px 0 5px}.meta{color:var(--hint);margin:0 0 16px}.primary,.secondary{width:100%;height:50px;border-radius:15px;font-weight:800}.primary{border:0;background:var(--accent);color:var(--accent-text)}.secondary{margin-top:9px;border:1px solid var(--line);background:transparent;color:var(--text)}
+    nav{position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));height:62px;border-radius:20px;background:var(--surface);display:grid;grid-template-columns:1fr 1fr;z-index:5;box-shadow:0 10px 28px #0004}nav button{border:0;background:transparent;color:var(--hint);font-size:12px}nav button b{display:block;font-size:18px}nav button.active{color:var(--accent)}
+    .admin{display:none}.admin-box{background:var(--surface);padding:16px;border-radius:18px;margin:12px 0}.admin input,.admin select{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit}.admin button.action{width:100%;padding:12px;margin-top:8px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-text);font-weight:800}.admin button.danger{background:#a9303c}.admin-video{border-top:1px solid var(--line);padding:12px 0}.admin-video button{margin-right:8px}.file-label{display:block;margin:10px 0;color:var(--hint)}
   </style>
 </head>
 <body>
-  <div id="libraryScreen">
-    <header class="topbar">
-      <div class="brand"><div class="brand-mark">▶</div><h1>Video Library</h1></div>
-      <div class="avatar" id="avatar">U</div>
-    </header>
-
-    <div class="search"><input id="searchInput" type="search" placeholder="Search videos" aria-label="Search videos"><span>⌕</span></div>
-
-    <div class="section-title"><h2>Categories</h2><button id="showAllTop" type="button">View all</button></div>
+  <header><button class="brand" id="brand" aria-label="Video library"><span class="brand-mark">▶</span><h1>Video Library</h1></button><span class="header-spacer"></span><span class="status" id="connectionStatus">Connecting…</span></header>
+  <main id="library">
+    <div class="search"><input id="search" type="search" placeholder="Search videos" aria-label="Search videos"></div>
+    <div class="section-title"><h2>Categories</h2><button class="link-button" id="allButton">View all</button></div>
     <div class="categories" id="categories"></div>
-
-    <div class="section-title"><h2 id="videoHeading">Popular videos</h2></div>
-    <div class="video-list" id="videoList"></div>
-  </div>
-
-  <main class="player-screen" id="playerScreen">
-    <button class="back" id="backButton" type="button">← Back to library</button>
-    <div class="player-card">
-      <div class="hero">▶</div>
-      <h2 id="playerTitle">Video</h2>
-      <p class="meta" id="playerMeta"></p>
-      <button class="primary" id="watchButton" type="button">▶️ Watch Ad &amp; Open Video</button>
-      <button class="secondary" id="directButton" type="button">Open directly</button>
+    <div class="section-title"><h2 id="listTitle">Latest videos</h2></div>
+    <div class="video-list" id="videoList"><div class="notice">Loading videos…</div></div>
+  </main>
+  <main class="player" id="player">
+    <button class="back" id="back">← Back to library</button>
+    <article class="player-card"><img class="hero" id="hero" alt="Video cover"><h2 id="videoTitle"></h2><p class="meta" id="videoMeta"></p><button class="primary" id="watch">▶ Watch Ad &amp; Open Video</button><button class="secondary" id="direct">Open video directly</button></article>
+  </main>
+  <main class="admin" id="admin">
+    <button class="back" id="adminBack">← Back to library</button><h2>Admin tools</h2>
+    <section class="admin-box" id="loginBox"><p>Admin sign-in</p><input id="adminPassword" type="password" autocomplete="current-password" placeholder="Admin password"><button class="action" id="loginButton">Sign in</button><p class="status" id="adminStatus"></p></section>
+    <div id="adminPanel" hidden>
+      <section class="admin-box"><h3 id="formHeading">Add a video</h3><input id="formCommand" placeholder="Command (e.g. episode1)"><input id="formTitle" placeholder="Video title"><input id="formUrl" type="url" placeholder="https://video-url"><select id="formCategory"></select><label class="file-label">Cover image (required for new videos)<input id="formPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="action" id="saveVideo">Save video</button><button class="action" id="resetForm" type="button">Clear form</button></section>
+      <section class="admin-box"><h3>Video list</h3><div id="adminVideos"></div></section>
     </div>
   </main>
-
-  <nav class="nav" id="bottomNav">
-    <button class="active" id="homeNav" type="button"><b>⌂</b>Home</button>
-    <button id="categoryNav" type="button"><b>▦</b>Categories</button>
-    <button id="profileNav" type="button"><b>●</b>Profile</button>
-  </nav>
-
+  <nav id="nav"><button id="homeTab" class="active"><b>⌂</b>Library</button><button id="adminTab"><b>⚙</b>Admin</button></nav>
   <script>
-    const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color || '#0f1115');
-    }
-
-    const params = new URLSearchParams(location.search);
-    const state = {
-      selectedCategory: "All",
-      search: "",
-      currentVideo: null,
-      videos: []
-    };
-
-    const categoryParam = params.get("category");
-    const commandParam = params.get("cmd");
-    const titleParam = params.get("title");
-    const urlParam = params.get("url");
-
-    if (categoryParam) state.selectedCategory = categoryParam;
-
-    if (titleParam || urlParam || commandParam) {
-      state.videos = [{
-        command: commandParam || "video",
-        title: titleParam || "Featured Video",
-        url: urlParam || "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        category: categoryParam || "General",
-        views: 0
-      }];
-    } else {
-      state.videos = [{
-        command: "welcome",
-        title: "Welcome Video",
-        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-        category: "General",
-        views: 0
-      }];
-    }
-
-    const categories = [...new Set(state.videos.map(video => video.category))];
-
-    function escapeText(value) {
-      const node = document.createElement("span");
-      node.textContent = String(value);
-      return node.innerHTML;
-    }
-
-    function openVideo(video) {
-      state.currentVideo = video;
-      document.getElementById("libraryScreen").style.display = "none";
-      document.getElementById("bottomNav").style.display = "none";
-      document.getElementById("playerScreen").style.display = "block";
-      document.getElementById("playerTitle").textContent = video.title;
-      document.getElementById("playerMeta").textContent = `${video.category} • /${video.command} • ${video.views} views`;
-      if (tg?.BackButton) {
-        tg.BackButton.show();
-      }
-    }
-
-    function closePlayer() {
-      document.getElementById("playerScreen").style.display = "none";
-      document.getElementById("libraryScreen").style.display = "block";
-      document.getElementById("bottomNav").style.display = "grid";
-      if (tg?.BackButton) tg.BackButton.hide();
-    }
-
-    function openTargetVideo() {
-      const video = state.currentVideo;
-      if (!video) return;
-      try {
-        const parsed = new URL(video.url);
-        if (!["https:", "http:"].includes(parsed.protocol)) return;
-        if (tg?.openLink) tg.openLink(parsed.href);
-        else window.open(parsed.href, "_blank", "noopener,noreferrer");
-      } catch (_) {}
-    }
-
-    function renderCategories() {
-      document.getElementById("categories").innerHTML = categories.slice(0, 6).map(category => {
-        const count = state.videos.filter(video => video.category === category).length;
-        return `<button class="category" type="button" data-category="${escapeText(category)}"><span>📁</span><strong>${escapeText(category)}</strong><span>${count} video${count === 1 ? "" : "s"}</span></button>`;
-      }).join("");
-
-      document.querySelectorAll("[data-category]").forEach(button => {
-        button.addEventListener("click", () => {
-          state.selectedCategory = button.dataset.category;
-          renderVideos();
-          document.querySelector(".section-title").scrollIntoView({ behavior: "smooth" });
-        });
-      });
-    }
-
-    function renderVideos() {
-      const search = state.search.trim().toLowerCase();
-      const filtered = state.videos.filter(video => {
-        const categoryMatches = state.selectedCategory === "All" || video.category === state.selectedCategory;
-        const searchMatches = !search || `${video.title} ${video.command} ${video.category}`.toLowerCase().includes(search);
-        return categoryMatches && searchMatches;
-      });
-
-      document.getElementById("videoHeading").textContent = state.selectedCategory === "All" ? "Popular videos" : state.selectedCategory;
-      document.getElementById("videoList").innerHTML = filtered.length ? filtered.map(video => `
-        <button class="video-card" type="button" data-command="${escapeText(video.command)}">
-          <div class="thumbnail">▶</div>
-          <div class="video-info"><strong>${escapeText(video.title)}</strong><small>${escapeText(video.category)} • ${video.views} views</small></div>
-          <div class="arrow">›</div>
-        </button>`).join("") : `<div class="empty">No videos found</div>`;
-
-      document.querySelectorAll("[data-command]").forEach(button => {
-        button.addEventListener("click", () => {
-          const video = state.videos.find(item => item.command === button.dataset.command);
-          if (video) openVideo(video);
-        });
-      });
-    }
-
-    document.getElementById("searchInput").addEventListener("input", event => {
-      state.search = event.target.value;
-      renderVideos();
-    });
-
-    document.getElementById("showAllTop").addEventListener("click", () => {
-      state.selectedCategory = "All";
-      renderVideos();
-    });
-
-    document.getElementById("backButton").addEventListener("click", closePlayer);
-    document.getElementById("directButton").addEventListener("click", openTargetVideo);
-    document.getElementById("watchButton").addEventListener("click", async () => {
-      const button = document.getElementById("watchButton");
-      button.disabled = true;
-      try {
-        if (typeof window.show_12406792 === "function") await window.show_12406792();
-      } finally {
-        openTargetVideo();
-        button.disabled = false;
-      }
-    });
-
-    document.getElementById("homeNav").addEventListener("click", () => {
-      state.selectedCategory = "All";
-      document.querySelectorAll(".nav button").forEach(node => node.classList.remove("active"));
-      document.getElementById("homeNav").classList.add("active");
-      renderVideos();
-    });
-    document.getElementById("categoryNav").addEventListener("click", () => {
-      document.querySelector(".section-title").scrollIntoView({ behavior: "smooth" });
-    });
-    document.getElementById("profileNav").addEventListener("click", () => {
-      const name = tg?.initDataUnsafe?.user?.first_name || "Telegram User";
-      tg?.showAlert(`Profile: ${name}`);
-    });
-
-    if (tg?.BackButton) {
-      tg.BackButton.onClick(() => {
-        if (document.getElementById("playerScreen").style.display === "block") closePlayer();
-      });
-    }
-
-    const avatar = document.getElementById("avatar");
-    const firstName = tg?.initDataUnsafe?.user?.first_name;
-    if (firstName) avatar.textContent = firstName.charAt(0).toUpperCase();
-
-    renderCategories();
-    renderVideos();
+    const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+    const params=new URLSearchParams(location.search);
+    const apiBase=(params.get('api')||'').replace(/\/$/,'');
+    const state={videos:[],categories:[],category:'All',query:'',current:null,adminToken:sessionStorage.getItem('videoAdminToken')||'',editCommand:null,logoTaps:0,tapTimer:null};
+    const $=id=>document.getElementById(id);
+    function setStatus(text){$('connectionStatus').textContent=text;}
+    function validHttps(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
+    async function api(path,options={}){if(!apiBase)throw new Error('API URL missing. Open the Mini App from the bot after setting PUBLIC_API_URL.');const headers=new Headers(options.headers||{});if(state.adminToken)headers.set('Authorization','Bearer '+state.adminToken);const response=await fetch(apiBase+path,{...options,headers});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||`API error ${response.status}`);return data;}
+    function makeImage(src,alt,cls){const img=document.createElement('img');img.className=cls;img.alt=alt||'Video cover';img.src=src||'';img.onerror=()=>{img.removeAttribute('src');};return img;}
+    async function loadLibrary(){if(!apiBase){setStatus('API not configured');$('videoList').innerHTML='<div class="notice">API URL is missing. Configure PUBLIC_API_URL on Railway and reopen the app from Telegram.</div>';return;}try{const [cats,items]=await Promise.all([api('/api/categories'),api('/api/videos?limit=200')]);state.categories=cats.categories||[];state.videos=items.videos||[];setStatus('Live');renderCategories();renderVideos();}catch(error){setStatus('Offline');$('videoList').textContent=error.message;}}
+    function renderCategories(){const host=$('categories');host.replaceChildren();const all=document.createElement('button');all.className='category'+(state.category==='All'?' selected':'');all.textContent='All videos';all.onclick=()=>selectCategory('All');host.append(all);for(const item of state.categories){const button=document.createElement('button');button.className='category'+(state.category===item.name?' selected':'');button.textContent=`${item.name} · ${item.video_count}`;button.onclick=()=>selectCategory(item.name);host.append(button);}}
+    function selectCategory(name){state.category=name;renderCategories();renderVideos();}
+    function renderVideos(){const host=$('videoList');host.replaceChildren();const query=state.query.toLowerCase();const found=state.videos.filter(v=>(state.category==='All'||v.category===state.category)&&(!query||`${v.title} ${v.command} ${v.category}`.toLowerCase().includes(query)));$('listTitle').textContent=state.category==='All'?'Latest videos':state.category;if(!found.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No videos found.';host.append(empty);return;}for(const item of found){const button=document.createElement('button');button.className='video-card';const image=makeImage(item.photo_url,item.title,'thumb');const info=document.createElement('span');info.className='video-info';const title=document.createElement('strong');title.textContent=item.title;const meta=document.createElement('small');meta.textContent=`${item.category} · ${item.views||0} views`;info.append(title,meta);const arrow=document.createElement('span');arrow.className='arrow';arrow.textContent='›';button.append(image,info,arrow);button.onclick=()=>openVideo(item);host.append(button);}}
+    function showView(name){$('library').style.display=name==='library'?'block':'none';$('player').style.display=name==='player'?'block':'none';$('admin').style.display=name==='admin'?'block':'none';$('nav').style.display=name==='player'?'none':'grid';$('homeTab').classList.toggle('active',name==='library');$('adminTab').classList.toggle('active',name==='admin');if(tg?.BackButton){name==='library'?tg.BackButton.hide():tg.BackButton.show();}}
+    function openVideo(item){state.current=item;$('videoTitle').textContent=item.title;$('videoMeta').textContent=`${item.category} · /${item.command} · ${item.views||0} views`;$('hero').src=item.photo_url||'';$('hero').onerror=()=>{$('hero').removeAttribute('src');};showView('player');}
+    function backToLibrary(){showView('library');}
+    function openTarget(){if(state.current&&validHttps(state.current.url)){if(tg?.openLink)tg.openLink(state.current.url);else window.open(state.current.url,'_blank','noopener,noreferrer');}}
+    $('search').addEventListener('input',e=>{state.query=e.target.value;renderVideos();});$('allButton').onclick=()=>selectCategory('All');$('back').onclick=backToLibrary;$('homeTab').onclick=()=>showView('library');$('adminBack').onclick=()=>showView('library');$('adminTab').onclick=()=>{showView('admin');refreshAdminList();};
+    $('watch').onclick=async()=>{const btn=$('watch');btn.disabled=true;try{if(typeof window.show_12406792==='function')await window.show_12406792();}catch(error){console.warn('Monetag unavailable',error);}finally{openTarget();btn.disabled=false;}};$('direct').onclick=openTarget;
+    if(tg?.BackButton)tg.BackButton.onClick(()=>{if($('player').style.display==='block'||$('admin').style.display==='block')backToLibrary();});
+    function hiddenAdminGesture(){state.logoTaps++;clearTimeout(state.tapTimer);state.tapTimer=setTimeout(()=>state.logoTaps=0,1800);if(state.logoTaps>=5){state.logoTaps=0;showView('admin');refreshAdminList();}}
+    $('brand').addEventListener('click',hiddenAdminGesture);$('brand').addEventListener('contextmenu',e=>{e.preventDefault();showView('admin');refreshAdminList();});
+    async function adminLogin(){const status=$('adminStatus');if(!tg?.initData){status.textContent='Sign in inside Telegram as the authorized admin.';return;}try{const data=await api('/api/admin/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({init_data:tg.initData,password:$('adminPassword').value})});state.adminToken=data.token;sessionStorage.setItem('videoAdminToken',data.token);$('loginBox').hidden=true;$('adminPanel').hidden=false;status.textContent='';await loadCategoriesForForm();await refreshAdminList();}catch(error){status.textContent=error.message;}}
+    $('loginButton').onclick=adminLogin;
+    async function loadCategoriesForForm(){const result=await api('/api/categories');state.categories=result.categories||[];const select=$('formCategory');select.replaceChildren();for(const cat of state.categories){const option=document.createElement('option');option.value=cat.name;option.textContent=cat.name;select.append(option);}if(!state.categories.length){const option=document.createElement('option');option.value='General';option.textContent='General';select.append(option);}}
+    async function refreshAdminList(){if(!state.adminToken)return;try{const result=await api('/api/videos?limit=200');state.videos=result.videos||[];await loadCategoriesForForm();const host=$('adminVideos');host.replaceChildren();for(const item of state.videos){const row=document.createElement('div');row.className='admin-video';const label=document.createElement('span');label.textContent=`/${item.command} — ${item.title}`;const edit=document.createElement('button');edit.textContent='Edit';edit.onclick=()=>editVideo(item);const del=document.createElement('button');del.textContent='Delete';del.className='danger';del.onclick=()=>deleteVideo(item.command);row.append(label,edit,del);host.append(row);}}catch(error){if(error.message.includes('Admin login')){state.adminToken='';sessionStorage.removeItem('videoAdminToken');$('loginBox').hidden=false;$('adminPanel').hidden=true;}$('adminStatus').textContent=error.message;}}
+    function editVideo(item){state.editCommand=item.command;$('formHeading').textContent=`Edit /${item.command}`;$('formCommand').value=item.command;$('formCommand').disabled=true;$('formTitle').value=item.title;$('formUrl').value=item.url;$('formCategory').value=item.category;$('formPhoto').required=false;window.scrollTo({top:0,behavior:'smooth'});}
+    function clearForm(){state.editCommand=null;$('formHeading').textContent='Add a video';$('formCommand').disabled=false;$('formCommand').value='';$('formTitle').value='';$('formUrl').value='';$('formPhoto').value='';$('formPhoto').required=true;}
+    $('resetForm').onclick=clearForm;
+    $('saveVideo').onclick=async()=>{const file=$('formPhoto').files[0];if(!state.editCommand&&!file){$('adminStatus').textContent='Upload a cover image for each new video.';return;}if(!validHttps($('formUrl').value)){$('adminStatus').textContent='Enter a valid HTTPS video URL.';return;}const form=new FormData();form.append('command',$('formCommand').value);form.append('title',$('formTitle').value);form.append('url',$('formUrl').value);form.append('category',$('formCategory').value||'General');if(file)form.append('photo',file);try{const path=state.editCommand?`/api/admin/videos/${encodeURIComponent(state.editCommand)}`:'/api/admin/videos';await api(path,{method:state.editCommand?'PUT':'POST',body:form});$('adminStatus').textContent='Video saved.';clearForm();await loadLibrary();await refreshAdminList();}catch(error){$('adminStatus').textContent=error.message;}};
+    async function deleteVideo(command){if(!confirm(`Delete /${command}?`))return;try{await api(`/api/admin/videos/${encodeURIComponent(command)}`,{method:'DELETE'});await loadLibrary();await refreshAdminList();}catch(error){$('adminStatus').textContent=error.message;}}
+    loadLibrary();if(state.adminToken){showView('admin');$('loginBox').hidden=true;$('adminPanel').hidden=false;refreshAdminList();}
   </script>
 </body>
 </html>
