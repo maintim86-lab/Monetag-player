@@ -41,11 +41,11 @@ except ValueError as exc:
 SUPER_ADMIN_USERNAME = os.environ.get("SUPER_ADMIN_USERNAME", "").lstrip("@").lower()
 
 try:
-    ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
+    admin_password = os.environ["ADMIN_PASSWORD"]
 except KeyError as exc:
     raise RuntimeError("ADMIN_PASSWORD environment variable is missing") from exc
 
-if len(ADMIN_PASSWORD) < 12:
+if len(admin_password) < 12:
     raise RuntimeError("ADMIN_PASSWORD must contain at least 12 characters")
 
 
