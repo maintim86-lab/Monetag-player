@@ -64,7 +64,7 @@ def init_db():
 
 def get_categories():
     with sqlite3.connect(DB_PATH) as conn:
-        return [r[0] for r in conn.execute("SELECT name FROM categories ORDER BY id")]
+        return [row[0] for row in conn.execute("SELECT name FROM categories ORDER BY id")]
 
 
 def add_category(name):
@@ -101,9 +101,11 @@ def upsert_video(command, title, url, category="General"):
     if not clean_cmd:
         raise ValueError("Command must contain letters or numbers")
     with sqlite3.connect(DB_PATH) as conn:
-        conn.execute("""INSERT INTO videos (command, title, url, category) VALUES (?, ?, ?, ?)
+        conn.execute(
+            """INSERT INTO videos (command, title, url, category) VALUES (?, ?, ?, ?)
             ON CONFLICT(command) DO UPDATE SET title=excluded.title, url=excluded.url, category=excluded.category""",
-            (clean_cmd, title.strip(), url.strip(), category.strip()))
+            (clean_cmd, title.strip(), url.strip(), category.strip()),
+        )
 
 
 def delete_video(command):
@@ -189,7 +191,6 @@ async def dynamic_video_command(update: Update, context: ContextTypes.DEFAULT_TY
         conn.execute("UPDATE videos SET views = views + 1 WHERE command = ?", (cmd,))
     buttons = [
         [InlineKeyboardButton("▶️ Watch Video (In-App)", web_app=WebAppInfo(url=build_watch_url(url, title, cmd)))],
-        [InlineKeyboardButton("🌐 Open Link in Browser", url=url)],
         [InlineKeyboardButton(f"📁 More in {category}", callback_data=f"cat_{category}")],
     ]
     if is_privileged(update.effective_user):
@@ -333,7 +334,7 @@ async def receive_vid_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not url.startswith("https://"):
         await update.message.reply_text("⚠️ URL must start with `https://`. Try again:")
         return WAIT_VID_URL
-    cmd, title, category = (context.user_data[k] for k in ("target_cmd", "target_title", "target_cat"))
+    cmd, title, category = (context.user_data[key] for key in ("target_cmd", "target_title", "target_cat"))
     upsert_video(cmd, title, url, category)
     await sync_bot_commands(context.application)
     await update.message.reply_text(f"✅ Saved `/{cmd}` under **{category}**!\nSend /admin to add another or /start to view.", parse_mode="Markdown")
@@ -380,10 +381,10 @@ async def receive_edit_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not url.startswith("https://"):
         await update.message.reply_text("⚠️ URL must start with `https://`. Try again:")
         return WAIT_EDIT_URL
-    cmd, title, category = (context.user_data[k] for k in ("target_cmd", "target_title", "target_cat"))
+    cmd, title, category = (context.user_data[key] for key in ("target_cmd", "target_title", "target_cat"))
     upsert_video(cmd, title, url, category)
     await sync_bot_commands(context.application)
-    await update.message.reply_text(f"✅ Updated `/{cmd}` (**{title}**)!", parse_mode="Markdown")
+    await update.message.reply_text(f"✅ Updated `/{cmd}` (**{title}**) !", parse_mode="Markdown")
     return ConversationHandler.END
 
 
