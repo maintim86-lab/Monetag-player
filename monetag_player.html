@@ -32,16 +32,11 @@
       border-radius: 10px;
       border: none;
       cursor: pointer;
-      text-decoration: none;
       box-sizing: border-box;
     }
     .btn-primary {
       background-color: var(--tg-theme-button-color, #2481cc);
       color: var(--tg-theme-button-text-color, #ffffff);
-    }
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.14);
-      color: inherit;
     }
     .status {
       margin-top: 12px;
@@ -69,9 +64,6 @@
       ▶️ Watch Ad &amp; Play Video
     </button>
     <div id="playerContainer" hidden></div>
-    <a id="directLink" class="btn btn-secondary" href="#" target="_blank" rel="noopener noreferrer" hidden>
-      🌐 Open Video in Browser
-    </a>
     <p id="statusMsg" class="status" role="status" aria-live="polite"></p>
   </div>
 
@@ -98,11 +90,9 @@
     const adButton = document.getElementById("adWatchBtn");
     const status = document.getElementById("statusMsg");
     const playerContainer = document.getElementById("playerContainer");
-    const directLink = document.getElementById("directLink");
 
     document.getElementById("videoTitle").textContent = title;
     document.getElementById("videoMeta").textContent = command ? `Command: /${command}` : "";
-    directLink.href = videoUrl;
 
     function getYouTubeEmbedUrl(url) {
       const parsed = new URL(url);
@@ -145,11 +135,10 @@
         iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
         iframe.allowFullscreen = true;
         playerContainer.appendChild(iframe);
-        status.textContent = "Ad finished. If this site blocks embedding, use the browser link below.";
+        status.textContent = "Ad finished. If this site does not allow embedding, contact the bot administrator.";
       }
 
       playerContainer.hidden = false;
-      directLink.hidden = false;
       adButton.hidden = true;
     }
 
