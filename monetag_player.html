@@ -1,163 +1,282 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Monetag Video Player</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Video Library</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://libtl.com/sdk.js" data-zone="12406792" data-sdk="show_12406792"></script>
+  <script src="//libtl.com/sdk.js" data-zone="12406792" data-sdk="show_12406792"></script>
   <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0f1115);
+      --surface: var(--tg-theme-secondary-bg-color, #181b21);
+      --text: var(--tg-theme-text-color, #f5f7fa);
+      --hint: var(--tg-theme-hint-color, #98a0ae);
+      --button: var(--tg-theme-button-color, #2481cc);
+      --button-text: var(--tg-theme-button-text-color, #fff);
+      --card: rgba(255,255,255,.07);
+    }
+    * { box-sizing: border-box; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
       margin: 0;
-      padding: 18px;
-      background-color: var(--tg-theme-bg-color, #111318);
-      color: var(--tg-theme-text-color, #ffffff);
-      text-align: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 16px 16px calc(88px + env(safe-area-inset-bottom));
     }
-    .card {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 18px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.06);
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; background: var(--button); font-size: 20px; }
+    h1 { margin: 0; font-size: 21px; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-weight: 800; }
+    .search { position: relative; margin-bottom: 18px; }
+    .search input {
+      width: 100%; height: 48px; border: 0; border-radius: 15px;
+      background: var(--surface); color: var(--text); padding: 0 46px 0 15px;
+      font: inherit; outline: none;
     }
-    .btn {
-      display: block;
-      width: 100%;
-      padding: 13px;
-      margin-top: 12px;
-      font-size: 16px;
-      font-weight: 600;
-      border-radius: 10px;
-      border: none;
-      cursor: pointer;
-      box-sizing: border-box;
+    .search span { position: absolute; right: 15px; top: 13px; color: var(--hint); }
+    .section-title { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 10px; }
+    .section-title h2 { margin: 0; font-size: 16px; }
+    .section-title button { border: 0; background: none; color: var(--button); font-weight: 700; }
+    .categories { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+    .category {
+      border: 0; min-height: 86px; border-radius: 18px; padding: 14px;
+      background: var(--card); color: var(--text); text-align: left;
     }
-    .btn-primary {
-      background-color: var(--tg-theme-button-color, #2481cc);
-      color: var(--tg-theme-button-text-color, #ffffff);
+    .category strong { display: block; margin-top: 10px; font-size: 14px; }
+    .category span { color: var(--hint); font-size: 12px; }
+    .video-list { display: grid; gap: 10px; }
+    .video-card {
+      width: 100%; border: 0; border-radius: 18px; padding: 12px;
+      background: var(--surface); color: var(--text); display: grid;
+      grid-template-columns: 70px 1fr 28px; align-items: center; gap: 12px; text-align: left;
     }
-    .status {
-      margin-top: 12px;
-      font-size: 14px;
-      opacity: 0.85;
+    .thumbnail { width: 70px; height: 70px; border-radius: 14px; background: linear-gradient(135deg, var(--button), #7c4dff); display: grid; place-items: center; font-size: 24px; }
+    .video-info { min-width: 0; }
+    .video-info strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .video-info small { color: var(--hint); display: block; margin-top: 6px; }
+    .arrow { color: var(--hint); text-align: right; }
+    .empty { padding: 34px 12px; border-radius: 18px; background: var(--surface); color: var(--hint); text-align: center; }
+    .nav {
+      position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
+      height: 64px; border-radius: 22px; background: var(--surface);
+      display: grid; grid-template-columns: repeat(3,1fr); align-items: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,.25); z-index: 20;
     }
-    #playerContainer { margin-top: 16px; }
-    #playerContainer iframe,
-    #playerContainer video {
-      display: block;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      border: 0;
-      border-radius: 10px;
-      background: #000;
-    }
+    .nav button { border: 0; background: transparent; color: var(--hint); height: 100%; font-size: 11px; }
+    .nav button.active { color: var(--button); }
+    .nav b { display: block; font-size: 19px; margin-bottom: 2px; }
+    .player-screen { display: none; }
+    .player-card { background: var(--surface); border-radius: 22px; padding: 16px; }
+    .hero { height: 220px; border-radius: 18px; background: linear-gradient(135deg, var(--button), #7c4dff); display: grid; place-items: center; font-size: 70px; }
+    .player-card h2 { margin: 16px 0 6px; }
+    .meta { color: var(--hint); margin: 0 0 16px; }
+    .primary { width: 100%; height: 52px; border: 0; border-radius: 16px; background: var(--button); color: var(--button-text); font-size: 15px; font-weight: 800; }
+    .secondary { width: 100%; height: 52px; margin-top: 10px; border: 1px solid var(--card); border-radius: 16px; background: transparent; color: var(--text); font-weight: 700; }
+    .back { border: 0; background: transparent; color: var(--button); font-weight: 800; margin: 4px 0 14px; padding: 0; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h2 id="videoTitle">Loading Video...</h2>
-    <p id="videoMeta" class="status"></p>
+  <div id="libraryScreen">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">▶</div><h1>Video Library</h1></div>
+      <div class="avatar" id="avatar">U</div>
+    </header>
 
-    <button id="adWatchBtn" class="btn btn-primary" type="button">
-      ▶️ Watch Ad &amp; Play Video
-    </button>
-    <div id="playerContainer" hidden></div>
-    <p id="statusMsg" class="status" role="status" aria-live="polite"></p>
+    <div class="search"><input id="searchInput" type="search" placeholder="Search videos" aria-label="Search videos"><span>⌕</span></div>
+
+    <div class="section-title"><h2>Categories</h2><button id="showAllTop" type="button">View all</button></div>
+    <div class="categories" id="categories"></div>
+
+    <div class="section-title"><h2 id="videoHeading">Popular videos</h2></div>
+    <div class="video-list" id="videoList"></div>
   </div>
 
+  <main class="player-screen" id="playerScreen">
+    <button class="back" id="backButton" type="button">← Back to library</button>
+    <div class="player-card">
+      <div class="hero">▶</div>
+      <h2 id="playerTitle">Video</h2>
+      <p class="meta" id="playerMeta"></p>
+      <button class="primary" id="watchButton" type="button">▶️ Watch Ad &amp; Open Video</button>
+      <button class="secondary" id="directButton" type="button">Open directly</button>
+    </div>
+  </main>
+
+  <nav class="nav" id="bottomNav">
+    <button class="active" id="homeNav" type="button"><b>⌂</b>Home</button>
+    <button id="categoryNav" type="button"><b>▦</b>Categories</button>
+    <button id="profileNav" type="button"><b>●</b>Profile</button>
+  </nav>
+
   <script>
-    const telegramWebApp = window.Telegram?.WebApp;
-    if (telegramWebApp) {
-      telegramWebApp.ready();
-      telegramWebApp.expand();
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      document.documentElement.style.setProperty('--tg-theme-bg-color', tg.themeParams.bg_color || '#0f1115');
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const title = params.get("title") || "Featured Video";
-    const command = params.get("cmd") || "";
-    const defaultVideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-    let videoUrl = defaultVideoUrl;
+    const params = new URLSearchParams(location.search);
+    const state = {
+      selectedCategory: "All",
+      search: "",
+      currentVideo: null,
+      videos: []
+    };
 
-    try {
-      const parsedUrl = new URL(params.get("url") || defaultVideoUrl);
-      if (parsedUrl.protocol === "https:") videoUrl = parsedUrl.href;
-    } catch (_) {
-      // Keep the safe default URL if the provided URL is invalid.
+    const categoryParam = params.get("category");
+    const commandParam = params.get("cmd");
+    const titleParam = params.get("title");
+    const urlParam = params.get("url");
+
+    if (categoryParam) state.selectedCategory = categoryParam;
+
+    if (titleParam || urlParam || commandParam) {
+      state.videos = [{
+        command: commandParam || "video",
+        title: titleParam || "Featured Video",
+        url: urlParam || "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        category: categoryParam || "General",
+        views: 0
+      }];
+    } else {
+      state.videos = [{
+        command: "welcome",
+        title: "Welcome Video",
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        category: "General",
+        views: 0
+      }];
     }
 
-    const adButton = document.getElementById("adWatchBtn");
-    const status = document.getElementById("statusMsg");
-    const playerContainer = document.getElementById("playerContainer");
+    const categories = [...new Set(state.videos.map(video => video.category))];
 
-    document.getElementById("videoTitle").textContent = title;
-    document.getElementById("videoMeta").textContent = command ? `Command: /${command}` : "";
+    function escapeText(value) {
+      const node = document.createElement("span");
+      node.textContent = String(value);
+      return node.innerHTML;
+    }
 
-    function getYouTubeEmbedUrl(url) {
-      const parsed = new URL(url);
-      let id = "";
-      if (parsed.hostname === "youtu.be") {
-        id = parsed.pathname.slice(1).split("/")[0];
-      } else if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(parsed.hostname)) {
-        id = parsed.searchParams.get("v") || parsed.pathname.match(/^\/(?:shorts|embed)\/([^/?]+)/)?.[1] || "";
+    function openVideo(video) {
+      state.currentVideo = video;
+      document.getElementById("libraryScreen").style.display = "none";
+      document.getElementById("bottomNav").style.display = "none";
+      document.getElementById("playerScreen").style.display = "block";
+      document.getElementById("playerTitle").textContent = video.title;
+      document.getElementById("playerMeta").textContent = `${video.category} • /${video.command} • ${video.views} views`;
+      if (tg?.BackButton) {
+        tg.BackButton.show();
       }
-      return id ? `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1` : null;
     }
 
-    function showVideoPlayer() {
-      playerContainer.replaceChildren();
-      const youtubeEmbed = getYouTubeEmbedUrl(videoUrl);
-
-      if (youtubeEmbed) {
-        const iframe = document.createElement("iframe");
-        iframe.src = youtubeEmbed;
-        iframe.title = title;
-        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-        iframe.allowFullscreen = true;
-        playerContainer.appendChild(iframe);
-        status.textContent = "Ad finished. Your video is ready to play.";
-      } else if (/\.(mp4|webm|ogg)(?:$|[?#])/i.test(videoUrl)) {
-        const video = document.createElement("video");
-        video.src = videoUrl;
-        video.controls = true;
-        video.autoplay = true;
-        video.playsInline = true;
-        playerContainer.appendChild(video);
-        video.play().catch(() => {
-          status.textContent = "Ad finished. Tap play on the video to start playback.";
-        });
-        status.textContent = "Ad finished. Your video is ready to play.";
-      } else {
-        const iframe = document.createElement("iframe");
-        iframe.src = videoUrl;
-        iframe.title = title;
-        iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-        iframe.allowFullscreen = true;
-        playerContainer.appendChild(iframe);
-        status.textContent = "Ad finished. If this site does not allow embedding, contact the bot administrator.";
-      }
-
-      playerContainer.hidden = false;
-      adButton.hidden = true;
+    function closePlayer() {
+      document.getElementById("playerScreen").style.display = "none";
+      document.getElementById("libraryScreen").style.display = "block";
+      document.getElementById("bottomNav").style.display = "grid";
+      if (tg?.BackButton) tg.BackButton.hide();
     }
 
-    adButton.addEventListener("click", async () => {
-      adButton.disabled = true;
-      status.textContent = "Loading sponsor ad...";
-
+    function openTargetVideo() {
+      const video = state.currentVideo;
+      if (!video) return;
       try {
-        if (typeof window.show_12406792 !== "function") {
-          throw new Error("Ad provider is not available");
-        }
-        await window.show_12406792();
-        showVideoPlayer();
-      } catch (error) {
-        console.error("Ad did not complete:", error);
-        status.textContent = "The ad could not be completed. Please try again; the video is still locked.";
-        adButton.disabled = false;
+        const parsed = new URL(video.url);
+        if (!["https:", "http:"].includes(parsed.protocol)) return;
+        if (tg?.openLink) tg.openLink(parsed.href);
+        else window.open(parsed.href, "_blank", "noopener,noreferrer");
+      } catch (_) {}
+    }
+
+    function renderCategories() {
+      document.getElementById("categories").innerHTML = categories.slice(0, 6).map(category => {
+        const count = state.videos.filter(video => video.category === category).length;
+        return `<button class="category" type="button" data-category="${escapeText(category)}"><span>📁</span><strong>${escapeText(category)}</strong><span>${count} video${count === 1 ? "" : "s"}</span></button>`;
+      }).join("");
+
+      document.querySelectorAll("[data-category]").forEach(button => {
+        button.addEventListener("click", () => {
+          state.selectedCategory = button.dataset.category;
+          renderVideos();
+          document.querySelector(".section-title").scrollIntoView({ behavior: "smooth" });
+        });
+      });
+    }
+
+    function renderVideos() {
+      const search = state.search.trim().toLowerCase();
+      const filtered = state.videos.filter(video => {
+        const categoryMatches = state.selectedCategory === "All" || video.category === state.selectedCategory;
+        const searchMatches = !search || `${video.title} ${video.command} ${video.category}`.toLowerCase().includes(search);
+        return categoryMatches && searchMatches;
+      });
+
+      document.getElementById("videoHeading").textContent = state.selectedCategory === "All" ? "Popular videos" : state.selectedCategory;
+      document.getElementById("videoList").innerHTML = filtered.length ? filtered.map(video => `
+        <button class="video-card" type="button" data-command="${escapeText(video.command)}">
+          <div class="thumbnail">▶</div>
+          <div class="video-info"><strong>${escapeText(video.title)}</strong><small>${escapeText(video.category)} • ${video.views} views</small></div>
+          <div class="arrow">›</div>
+        </button>`).join("") : `<div class="empty">No videos found</div>`;
+
+      document.querySelectorAll("[data-command]").forEach(button => {
+        button.addEventListener("click", () => {
+          const video = state.videos.find(item => item.command === button.dataset.command);
+          if (video) openVideo(video);
+        });
+      });
+    }
+
+    document.getElementById("searchInput").addEventListener("input", event => {
+      state.search = event.target.value;
+      renderVideos();
+    });
+
+    document.getElementById("showAllTop").addEventListener("click", () => {
+      state.selectedCategory = "All";
+      renderVideos();
+    });
+
+    document.getElementById("backButton").addEventListener("click", closePlayer);
+    document.getElementById("directButton").addEventListener("click", openTargetVideo);
+    document.getElementById("watchButton").addEventListener("click", async () => {
+      const button = document.getElementById("watchButton");
+      button.disabled = true;
+      try {
+        if (typeof window.show_12406792 === "function") await window.show_12406792();
+      } finally {
+        openTargetVideo();
+        button.disabled = false;
       }
     });
+
+    document.getElementById("homeNav").addEventListener("click", () => {
+      state.selectedCategory = "All";
+      document.querySelectorAll(".nav button").forEach(node => node.classList.remove("active"));
+      document.getElementById("homeNav").classList.add("active");
+      renderVideos();
+    });
+    document.getElementById("categoryNav").addEventListener("click", () => {
+      document.querySelector(".section-title").scrollIntoView({ behavior: "smooth" });
+    });
+    document.getElementById("profileNav").addEventListener("click", () => {
+      const name = tg?.initDataUnsafe?.user?.first_name || "Telegram User";
+      tg?.showAlert(`Profile: ${name}`);
+    });
+
+    if (tg?.BackButton) {
+      tg.BackButton.onClick(() => {
+        if (document.getElementById("playerScreen").style.display === "block") closePlayer();
+      });
+    }
+
+    const avatar = document.getElementById("avatar");
+    const firstName = tg?.initDataUnsafe?.user?.first_name;
+    if (firstName) avatar.textContent = firstName.charAt(0).toUpperCase();
+
+    renderCategories();
+    renderVideos();
   </script>
 </body>
 </html>
