@@ -41,17 +41,14 @@ except ValueError as exc:
 SUPER_ADMIN_USERNAME = os.environ.get("SUPER_ADMIN_USERNAME", "").lstrip("@").lower()
 
 try:
-    
     admin_password = os.environ["ADMIN_PASSWORD"]
-    
 except KeyError as exc:
     raise RuntimeError("ADMIN_PASSWORD environment variable is missing") from exc
 
 if len(admin_password) < 6:
     raise RuntimeError("ADMIN_PASSWORD must contain at least 6 characters")
-    ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
-    if attempt_hash == admin_password_hash:
 
+ADMIN_PASSWORD_HASH = hashlib.sha256(admin_password.encode()).hexdigest()
 
 # Optional: set to your hosted monetag_player.html URL (e.g. https://your-site.github.io/monetag_player.html)
 # When set, /<command> opens the monetized Mini App player with ?url=...&title=...&cmd=...
@@ -355,6 +352,7 @@ async def admin_panel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     if not is_authorized_user(user):
         await update.message.reply_text("⛔ Unauthorized.")
         return
+        login <password> 
     if user.id not in authenticated_admins:
         await update.message.reply_text(
             "🔐 Admin panel is locked. Unlock it first with:
