@@ -56,7 +56,10 @@ def init_db():
         conn.execute("CREATE TABLE IF NOT EXISTS bot_users (user_id INTEGER PRIMARY KEY,active INTEGER NOT NULL DEFAULT 1,first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         for category in ("General", "Tutorials", "Movies"):
             conn.execute("INSERT OR IGNORE INTO categories(name) VALUES (?)", (category,))
-        conn.execute("INSERT OR IGNORE INTO bot_settings(key,value) VALUES('welcome_message',?)", ("🎬 Video Library — Browse our videos below.",))
+        default_welcome = "🎬 Exposed — Browse our videos below."
+        old_default_welcome = "🎬 Video Library — Browse our videos below."
+        conn.execute("INSERT OR IGNORE INTO bot_settings(key,value) VALUES('welcome_message',?)", (default_welcome,))
+        conn.execute("UPDATE bot_settings SET value=? WHERE key='welcome_message' AND value=?", (default_welcome, old_default_welcome))
 
 
 def categories():
@@ -144,7 +147,7 @@ def category_keyboard():
     if row: buttons.append(row)
     app_url = miniapp_url()
     if app_url:
-        buttons.insert(0, [InlineKeyboardButton("🎬 Open Video Library", web_app=WebAppInfo(url=app_url))])
+        buttons.insert(0, [InlineKeyboardButton("🎬 Open Exposed", web_app=WebAppInfo(url=app_url))])
     buttons.append([InlineKeyboardButton("📋 All videos", callback_data="cat_ALL")])
     return InlineKeyboardMarkup(buttons)
 
@@ -156,7 +159,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             conn.execute("INSERT INTO bot_users(user_id,active) VALUES(?,1) ON CONFLICT(user_id) DO UPDATE SET active=1,last_seen=CURRENT_TIMESTAMP", (user.id,))
     with db() as conn:
         row = conn.execute("SELECT value FROM bot_settings WHERE key='welcome_message'").fetchone()
-    await update.message.reply_text(row[0] if row else "🎬 Video Library", reply_markup=category_keyboard())
+    await update.message.reply_text(row[0] if row else "🎬 Exposed", reply_markup=category_keyboard())
 
 
 async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -169,7 +172,7 @@ async def public_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query
     await q.answer()
     if q.data == "browse_cats":
-        await q.edit_message_text("🎬 Browse the video library:", reply_markup=category_keyboard()); return
+        await q.edit_message_text("🎬 Browse Exposed videos:", reply_markup=category_keyboard()); return
     selected = q.data.removeprefix("cat_")
     if selected == "ALL":
         rows = videos(); heading = "📋 All videos\n\n"
@@ -191,7 +194,7 @@ async def video_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     app_url = miniapp_url(command,title,url,category)
     if not app_url:
         await update.message.reply_text("Mini App isn't configured. Set MONETAG_PLAYER_URL."); return
-    keyboard = [[InlineKeyboardButton("▶️ Open video",web_app=WebAppInfo(url=app_url))],[InlineKeyboardButton(f"📁 More in {category}",callback_data=f"cat_{category}")]]
+    keyboard = [[InlineKeyboardButton("▶️ Watch in Exposed",web_app=WebAppInfo(url=app_url))],[InlineKeyboardButton(f"📁 More in {category}",callback_data=f"cat_{category}")]]
     if privileged(update.effective_user): keyboard.append([InlineKeyboardButton("✏️ Edit",callback_data=f"edit_{command}")])
     await update.message.reply_text(f"🎬 {title}\n📁 {category} • {views+1} views",reply_markup=InlineKeyboardMarkup(keyboard))
 
@@ -342,7 +345,7 @@ async def skip_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def sync_commands(app):
-    cmds=[BotCommand("start","Browse video library"),BotCommand("admin","Admin panel")]
+    cmds=[BotCommand("start","Browse Exposed videos"),BotCommand("admin","Admin panel")]
     for c,t,_,cat,_,_ in videos():
         if c not in RESERVED and len(cmds)<100: cmds.append(BotCommand(c,f"[{cat}] {t[:40]}"))
     await app.bot.set_my_commands(cmds)
