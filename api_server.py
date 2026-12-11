@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import time
@@ -181,6 +182,7 @@ def save_photo(file_storage):
     raw = file_storage.stream.read(MAX_IMAGE_BYTES + 1)
     if not raw or len(raw) > MAX_IMAGE_BYTES:
         raise ValueError("Image must be non-empty and no larger than 5 MB")
+    filename = None
     try:
         import io
         with Image.open(io.BytesIO(raw)) as image:
@@ -194,15 +196,33 @@ def save_photo(file_storage):
             image.save(os.path.join(MEDIA_DIR, filename), "JPEG", quality=88, optimize=True)
             return filename
     except (UnidentifiedImageError, OSError) as exc:
+        if filename:
+            remove_photo(filename)
         raise ValueError("The uploaded file is not a valid image") from exc
 
 
+def remove_photo(photo_path):
+    if not photo_path:
+        return
+    filename = os.path.basename(photo_path)
+    if filename in {"", ".", ".."}:
+        return
+    try:
+        os.remove(os.path.join(MEDIA_DIR, filename))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        app.logger.exception("Could not remove cover photo %s", filename)
+
+
 def validate_video(command, title, url, category):
-    command = "".join(c for c in command.lower().strip().lstrip("/") if c.isalnum() or c == "_")[:32]
+    command = command.lower().strip().lstrip("/")
     title, category = title.strip(), category.strip()[:30] or "General"
     parsed = urlsplit(url.strip())
-    reserved = {"start", "admin", "login", "logout", "quickadd", "cancel", "stop"}
-    if not command or command in reserved:
+    reserved = {"start", "admin", "login", "logout", "quickadd", "cancel", "stop", "skip"}
+    if not re.fullmatch(r"[a-z0-9_]{1,32}", command):
+        raise ValueError("Use 1-32 lowercase English letters, numbers, or underscores")
+    if command in reserved:
         raise ValueError("Command is empty or reserved")
     if not title or len(title) > 200:
         raise ValueError("Title must be 1-200 characters")
@@ -214,41 +234,57 @@ def validate_video(command, title, url, category):
 @app.post("/api/admin/videos")
 @admin_required
 def create_video():
+    photo = None
     try:
         command, title, url, category = validate_video(*(request.form.get(key, "") for key in ("command", "title", "url", "category")))
         photo = save_photo(request.files.get("photo"))
-        with connect_db() as db:
-            db.execute("INSERT INTO categories(name) VALUES (?) ON CONFLICT(name) DO NOTHING", (category,))
-            db.execute("INSERT INTO videos(command,title,url,category,photo_path) VALUES (?,?,?,?,?)", (command,title,url,category,photo))
+        try:
+            with connect_db() as db:
+                db.execute("INSERT INTO categories(name) VALUES (?) ON CONFLICT(name) DO NOTHING", (category,))
+                db.execute("INSERT INTO videos(command,title,url,category,photo_path) VALUES (?,?,?,?,?)", (command,title,url,category,photo))
+        except sqlite3.IntegrityError:
+            remove_photo(photo)
+            return jsonify(error="That video command already exists"), 409
+        except sqlite3.Error:
+            remove_photo(photo)
+            raise
         return jsonify(ok=True, command=command), 201
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
-    except sqlite3.IntegrityError:
-        return jsonify(error="That video command already exists"), 409
 
 
 @app.put("/api/admin/videos/<command>")
 @admin_required
 def update_video(command):
     photo = None
+    old_photo = None
     try:
         actual_command, title, url, category = validate_video(command, request.form.get("title", ""), request.form.get("url", ""), request.form.get("category", ""))
         if actual_command != command:
             return jsonify(error="Command cannot be changed here"), 400
-        if request.files.get("photo") and request.files["photo"].filename:
-            photo = save_photo(request.files["photo"])
         with connect_db() as db:
             exists = db.execute("SELECT photo_path FROM videos WHERE command=?", (command,)).fetchone()
             if not exists:
                 return jsonify(error="Video not found"), 404
+            old_photo = exists["photo_path"]
+            if request.files.get("photo") and request.files["photo"].filename:
+                photo = save_photo(request.files["photo"])
             db.execute("INSERT INTO categories(name) VALUES (?) ON CONFLICT(name) DO NOTHING", (category,))
             if photo:
                 db.execute("UPDATE videos SET title=?,url=?,category=?,photo_path=? WHERE command=?", (title,url,category,photo,command))
             else:
                 db.execute("UPDATE videos SET title=?,url=?,category=? WHERE command=?", (title,url,category,command))
-        return jsonify(ok=True, command=command)
+    except sqlite3.Error:
+        if photo:
+            remove_photo(photo)
+        raise
     except ValueError as exc:
+        if photo:
+            remove_photo(photo)
         return jsonify(error=str(exc)), 400
+    if photo and old_photo != photo:
+        remove_photo(old_photo)
+    return jsonify(ok=True, command=command)
 
 
 @app.delete("/api/admin/videos/<command>")
@@ -259,11 +295,7 @@ def delete_video(command):
         if not row:
             return jsonify(error="Video not found"), 404
         db.execute("DELETE FROM videos WHERE command=?", (command,))
-    if row["photo_path"]:
-        try:
-            os.remove(os.path.join(MEDIA_DIR, os.path.basename(row["photo_path"])))
-        except OSError:
-            pass
+    remove_photo(row["photo_path"])
     return jsonify(ok=True)
 
 

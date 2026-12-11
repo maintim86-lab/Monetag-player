@@ -74,8 +74,24 @@ def video(command):
         return conn.execute("SELECT command,title,url,category,views,photo_path FROM videos WHERE command=?", (command,)).fetchone()
 
 
+def remove_photo(photo_path):
+    if not photo_path:
+        return
+    filename = os.path.basename(photo_path)
+    if filename in {"", ".", ".."}:
+        return
+    try:
+        os.remove(os.path.join(MEDIA_DIR, filename))
+    except FileNotFoundError:
+        pass
+    except OSError:
+        log.exception("Could not remove cover photo %s", filename)
+
+
 def clean_command(command):
-    value = "".join(c for c in command.lower().strip().lstrip("/") if c.isalnum() or c == "_")[:32]
+    value = command.lower().strip().lstrip("/")
+    if not re.fullmatch(r"[a-z0-9_]{1,32}", value):
+        raise ValueError("Use 1-32 lowercase English letters, numbers, or underscores")
     if not value or value in RESERVED:
         raise ValueError("Choose a non-empty command that is not reserved by the bot")
     return value
@@ -271,6 +287,7 @@ async def receive_url(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE, editing=False):
     message=update.message
+    filename=None
     try:
         if message.photo:
             tg_file=await message.photo[-1].get_file()
@@ -287,12 +304,19 @@ async def process_photo(update: Update, context: ContextTypes.DEFAULT_TYPE, edit
         with Image.open(io.BytesIO(raw)) as image:
             image=image.convert("RGB"); image.thumbnail((1600,1600))
             filename=f"{uuid.uuid4().hex}.jpg"; image.save(os.path.join(MEDIA_DIR,filename),"JPEG",quality=88,optimize=True)
+        previous=video(context.user_data["target_cmd"])
         command=save_video(context.user_data["target_cmd"],context.user_data["target_title"],context.user_data["target_url"],context.user_data["target_cat"],filename)
+        if previous: remove_photo(previous[5])
         try: await sync_commands(context.application)
-        except TelegramError: log.exception("Command sync failed after photo/video saved")
+        except TelegramError:
+            log.exception("Command sync failed after photo/video saved")
+            await message.reply_text(f"✅ Saved /{command} with cover photo, but the bot command list could not be refreshed.")
+            return ConversationHandler.END
         await message.reply_text(f"✅ Saved /{command} with cover photo.")
         return ConversationHandler.END
-    except (ValueError,UnidentifiedImageError,OSError) as exc:
+    except (ValueError,UnidentifiedImageError,OSError,sqlite3.Error) as exc:
+        if filename:
+            remove_photo(filename)
         await message.reply_text(f"Could not save photo: {exc}. Try again or /cancel.")
         return WAIT_EDIT_PHOTO if editing else WAIT_PHOTO
 
@@ -306,7 +330,11 @@ async def skip_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("A cover photo is required. Upload one or /cancel."); return WAIT_PHOTO
     try:
         command=save_video(context.user_data["target_cmd"],context.user_data["target_title"],context.user_data["target_url"],context.user_data["target_cat"])
-        await sync_commands(context.application)
+        try: await sync_commands(context.application)
+        except TelegramError:
+            log.exception("Command sync failed after video update")
+            await update.message.reply_text(f"✅ Updated /{command}; kept its existing image, but the bot command list could not be refreshed.")
+            return ConversationHandler.END
         await update.message.reply_text(f"✅ Updated /{command}; kept its existing image.")
         return ConversationHandler.END
     except (ValueError,sqlite3.Error) as exc:
@@ -357,8 +385,17 @@ async def callbacks(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data=="admin_logout": authenticated.discard(q.from_user.id); await q.edit_message_text("Logged out.")
     elif data.startswith("del_"):
         command=data.removeprefix("del_")
-        with db() as conn: conn.execute("DELETE FROM videos WHERE command=?",(command,))
-        await sync_commands(context.application); await q.edit_message_text("Video deleted.",reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back",callback_data="admin_home")]]))
+        with db() as conn:
+            row=conn.execute("SELECT photo_path FROM videos WHERE command=?",(command,)).fetchone()
+            conn.execute("DELETE FROM videos WHERE command=?",(command,))
+        if row: remove_photo(row[0])
+        sync_failed=False
+        try: await sync_commands(context.application)
+        except TelegramError:
+            sync_failed=True
+            log.exception("Command sync failed after deleting video")
+        message="Video deleted." + (" The bot command list could not be refreshed." if sync_failed else "")
+        await q.edit_message_text(message,reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Back",callback_data="admin_home")]]))
 
 
 async def cancel(update,context):

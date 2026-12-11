@@ -12,7 +12,7 @@ Set these on Railway for both the bot and API services:
 - `PUBLIC_API_URL=https://your-api-service-domain` (public HTTPS URL, no trailing slash)
 - `CORS_ORIGINS=https://maintim86-lab.github.io`
 
-Install packages with `pip install -r requirements.txt`. Run `python video_admin_bot.py` for the bot and `python api_server.py` for the API, each as separate Railway services sharing the same persistent volume. Do not rely on Railway's ephemeral filesystem for the database or uploaded images. The API must be exposed over HTTPS. Configure the Mini App URL and public API URL before use; the bot appends `api=...` to Mini App links.
+Install packages with `pip install -r requirements.txt`. On Railway, run `python video_admin_bot.py` for the bot and `gunicorn --bind 0.0.0.0:${PORT:-8080} api_server:app` for the API as separate services sharing the same persistent volume. For local API development, run `python api_server.py`. Do not rely on Railway's ephemeral filesystem for the database or uploaded images. The API must be exposed over HTTPS. Configure the Mini App URL and public API URL before use; the bot appends `api=...` to Mini App links.
 
 ## Data and image uploads
 
