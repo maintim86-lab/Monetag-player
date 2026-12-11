@@ -44,6 +44,7 @@
     const params=new URLSearchParams(location.search);
     const apiBase=(params.get('api')||'').replace(/\/$/,'');
     const state={videos:[],categories:[],category:'All',query:'',current:null,adminToken:sessionStorage.getItem('videoAdminToken')||'',editCommand:null,logoTaps:0,tapTimer:null};
+    const AD_COOLDOWN_MS=30000;
     const $=id=>document.getElementById(id);
     function setStatus(text){$('connectionStatus').textContent=text;}
     function validHttps(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
@@ -58,7 +59,7 @@
     function backToLibrary(){showView('library');}
     function openTarget(){if(state.current&&validHttps(state.current.url)){if(tg?.openLink)tg.openLink(state.current.url);else window.open(state.current.url,'_blank','noopener,noreferrer');}}
     $('search').addEventListener('input',e=>{state.query=e.target.value;renderVideos();});$('allButton').onclick=()=>selectCategory('All');$('back').onclick=backToLibrary;$('homeTab').onclick=()=>showView('library');$('adminBack').onclick=()=>showView('library');$('adminTab').onclick=()=>{showView('admin');refreshAdminList();};
-    $('watch').onclick=async()=>{const btn=$('watch');btn.disabled=true;try{if(typeof window.show_12406792==='function')await window.show_12406792();}catch(error){console.warn('Monetag unavailable',error);}finally{openTarget();btn.disabled=false;}};$('direct').onclick=openTarget;
+    $('watch').onclick=async()=>{const btn=$('watch');const command=state.current?.command;if(!command)return;const cooldownKey=`monetagAdOpened:${command}`;const remaining=Number(sessionStorage.getItem(cooldownKey)||0)-Date.now();if(remaining>0){btn.textContent='Ad was just requested — use direct link';setTimeout(()=>{if(Date.now()>=Number(sessionStorage.getItem(cooldownKey)||0))btn.textContent='▶ Watch Ad & Open Video';},remaining);return;}btn.disabled=true;try{if(typeof window.show_12406792==='function'){sessionStorage.setItem(cooldownKey,String(Date.now()+AD_COOLDOWN_MS));await window.show_12406792();}}catch(error){console.warn('Monetag unavailable',error);}finally{openTarget();btn.disabled=false;}};$('direct').onclick=openTarget;
     if(tg?.BackButton)tg.BackButton.onClick(()=>{if($('player').style.display==='block'||$('admin').style.display==='block')backToLibrary();});
     function hiddenAdminGesture(){state.logoTaps++;clearTimeout(state.tapTimer);state.tapTimer=setTimeout(()=>state.logoTaps=0,1800);if(state.logoTaps>=5){state.logoTaps=0;showView('admin');refreshAdminList();}}
     $('brand').addEventListener('click',hiddenAdminGesture);$('brand').addEventListener('contextmenu',e=>{e.preventDefault();showView('admin');refreshAdminList();});
