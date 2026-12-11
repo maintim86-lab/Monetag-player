@@ -42,7 +42,8 @@
   <script>
     const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
     const params=new URLSearchParams(location.search);
-    const apiBase=(params.get('api')||'').replace(/\/$/,'');
+    const DEFAULT_API='https://monetag-player-production.up.railway.app';
+    const apiBase=(params.get('api')||DEFAULT_API).replace(/\/$/,'');
     const state={videos:[],categories:[],category:'All',query:'',current:null,adminToken:sessionStorage.getItem('videoAdminToken')||'',editCommand:null,logoTaps:0,tapTimer:null};
     const $=id=>document.getElementById(id);
     function setStatus(text){$('connectionStatus').textContent=text;}
